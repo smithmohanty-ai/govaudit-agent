@@ -148,3 +148,48 @@ def test_later_denial_revokes_approval(system, controls, make_store):
     store, ds, _ = make_store(seed=7, mutate=revoke)
     f = _run_finding(assess(system, controls, store), "HITL-01", ds.approvals[0]["run_id"])
     assert (f.status, f.reason) == (e.FAIL, e.REVOKED)
+
+
+def test_malformed_span_arguments_fail_that_action_only(system, controls, make_store):
+    """Arguments that are not a JSON object fail the action; the rest still assess."""
+
+    def garble(ds):
+        spans = ds.spans["resourceSpans"][0]["scopeSpans"][0]["spans"]
+        run_id = ds.approvals[0]["run_id"]
+        pay = next(
+            s for s in spans if s["traceId"] == run_id and s["name"].endswith("issue_refund")
+        )
+        for a in pay["attributes"]:
+            if a["key"] == "gen_ai.tool.call.arguments":
+                a["value"] = {"stringValue": "not JSON"}
+
+    store, ds, _ = make_store(seed=7, mutate=garble)
+    run_id = ds.approvals[0]["run_id"]
+    hitl = _result(assess(system, controls, store), "HITL-01")
+    mine = _run_finding(assess(system, controls, store), "HITL-01", run_id)
+    assert (mine.status, mine.reason) == (e.FAIL, e.BAD_ARGUMENTS)
+    assert any(f.status == e.PASS for f in hitl.findings)
+
+
+def test_approval_without_time_zone_is_rejected_at_ingest(make_store):
+    def naive(ds):
+        ds.approvals[0]["approved_at"] = ds.approvals[0]["approved_at"].replace("Z", "")
+
+    store, _, src = make_store(seed=7, mutate=naive)
+    ids = {json.loads(line)["approval_id"] for line in src["approvals"].read_text().splitlines()}
+    assert store.approval_count() == len(ids) - 1
+
+
+def test_manifest_with_duplicate_run_ids_is_rejected(tmp_path):
+    import pytest
+
+    from govaudit_agent.evidence import EvidenceStore
+
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps({"source": "s", "run_count": 2, "run_ids": ["run-a", "run-a"]}))
+    store = EvidenceStore(tmp_path / "evidence.db")
+    try:
+        with pytest.raises(ValueError, match="more than once"):
+            store.ingest_manifest(path)
+    finally:
+        store.close()

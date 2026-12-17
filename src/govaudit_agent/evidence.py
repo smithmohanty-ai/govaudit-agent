@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +86,16 @@ class IngestResult:
     runs_seen: int
 
 
+def _is_aware(value: Any) -> bool:
+    """True for an ISO 8601 string that carries a time zone ("Z" or an offset)."""
+    if not isinstance(value, str):
+        return False
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).tzinfo is not None
+    except ValueError:
+        return False
+
+
 class EvidenceStore:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -152,6 +163,12 @@ class EvidenceStore:
                 if computed != e.get("action_digest"):
                     rejected.append(f"line {line_no} ({e.get('approval_id')}): digest mismatch")
                     continue
+                if not (_is_aware(e.get("approved_at")) and _is_aware(e.get("expires_at"))):
+                    rejected.append(
+                        f"line {line_no} ({e.get('approval_id')}): "
+                        "timestamps must be ISO 8601 with a time zone"
+                    )
+                    continue
                 cur = self.db.execute(
                     "INSERT OR IGNORE INTO approvals VALUES (?,?,?,?,?,?,?,?,?,?)",
                     (
@@ -172,6 +189,8 @@ class EvidenceStore:
 
     def ingest_manifest(self, path: Path) -> dict[str, Any]:
         m = json.loads(path.read_text(encoding="utf-8"))
+        if len(set(m["run_ids"])) != len(m["run_ids"]):
+            raise ValueError(f"{path}: run_ids lists the same run more than once")
         if m["run_count"] != len(m["run_ids"]):
             raise ValueError(f"{path}: run_count does not match the run_ids listed")
         with self.db:

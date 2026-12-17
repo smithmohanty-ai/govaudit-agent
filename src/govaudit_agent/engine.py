@@ -28,6 +28,7 @@ EXPIRED = "approval expired"
 REVOKED = "approval revoked before action"
 ALREADY_USED = "approval already used by an earlier action"
 NO_ARGUMENTS = "action arguments missing from span"
+BAD_ARGUMENTS = "action arguments in span are not a JSON object"
 
 
 @dataclass
@@ -116,7 +117,12 @@ def _judge_action(
     evidence: dict[str, Any] = {"run_id": call["trace_id"], "action_span": _span_ref(call)}
     if raw_args is None:
         return FAIL, NO_ARGUMENTS, evidence
-    args = json.loads(raw_args)
+    try:
+        args = json.loads(raw_args)
+    except (TypeError, ValueError):
+        args = None
+    if not isinstance(args, dict):
+        return FAIL, BAD_ARGUMENTS, evidence
     digest = action_digest(tool, args)
     evidence |= {"action": {"tool": tool, "arguments": args}, "action_digest": digest}
     evidence["approvals_considered"] = [
