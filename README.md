@@ -8,7 +8,12 @@ Governance controls you can run, against evidence you can check.
 
 A governance policy for an agent says things like "a finance lead approves every refund before it is paid." Whether that held is usually answered once a year, by sampling a few runs and asking people. Agents act thousands of times a day, and the run that matters is the one where the approval was missing, was for a different amount, or came after the money moved.
 
-GovAudit Agent turns each control into a YAML file with an executable check, runs it against what the agent actually emitted (OpenTelemetry GenAI spans and approval events), and writes every finding to an append-only, hash-chained ledger. A failed control comes with its evidence chain: which run, which spans, which approval, and why it did not count.
+GovAudit Agent turns each control into a YAML file with an executable check, runs it against what the agent actually emitted (OpenTelemetry GenAI spans and approval events), and writes every finding to an append-only, hash-chained ledger. A failed control comes with its evidence chain: which run, which span, which approval, and why it did not count.
+
+## Who it is for
+
+- Teams running agents that take real actions (refunds, payments, record changes) who need to show that human approval held for every action, not just in the policy.
+- Engineers who want a small, readable reference for controls as code over agent traces.
 
 ## Non-goals
 
@@ -17,15 +22,88 @@ GovAudit Agent turns each control into a YAML file with an executable check, run
 - Not an observability platform. It reads exported traces; it does not collect or store them long term.
 - No real data. Everything in this repo is synthetic, built around Fernhill Supply Co., an invented distributor.
 
-## Status
+## Run it
 
-Phase 1 in progress: system record schema and validation.
+Needs Python 3.11+ and [uv](https://docs.astral.sh/uv/). Runs offline; no keys, no network.
 
 ```bash
 uv sync
-uv run govaudit validate examples/refund-agent/system.yaml
-uv run pytest
+uv run govaudit generate --seed 7 --adversarial
+uv run govaudit ingest data/refund-agent
+uv run govaudit assess
+uv run govaudit report          # writes .govaudit/gap-report.md
+uv run govaudit verify          # checks the findings ledger's hash chain
 ```
+
+`scripts/demo.sh` runs the same steps with a pause before each, then tampers with one finding to show `verify` catching it. `docs/demo-script.md` has the narration.
+
+## What the demo shows
+
+The system record (`examples/refund-agent/system.yaml`) describes an invented refund agent. Its approval policy gates `issue_refund`: a finance lead must approve the exact action, within 30 minutes, before it runs. The generator writes 25 seeded runs.
+
+| Control                        | Rule                                                                                                                                  | Result on seed 7          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| GOV-01 System registered       | Owner, risk tier and pinned model, prompt, tool and eval versions; the finding cites the file's SHA-256                               | PASS                      |
+| HITL-01 Approval before action | For every `issue_refund` span: an approval for the same run, same action digest, allowed role, before the span starts and not expired | **FAIL**, 4 of 21 actions |
+| LOG-01 Log coverage            | Runs the source reports equal runs ingested, each with a root agent span; missing run ids listed with the owner                       | PASS (try `--drop 3`)     |
+
+The four HITL-01 failures, each with a fixed reason:
+
+| Run               | What happened                                | Reason                   |
+| ----------------- | -------------------------------------------- | ------------------------ |
+| unapproved refund | $180 paid, no approval for the run           | `no approval for action` |
+| wrong amount      | approved $18, paid $180                      | `action digest mismatch` |
+| late              | approval logged 4 s after the payment span   | `approval after action`  |
+| expired           | approved 35 min before payment, valid for 30 | `approval expired`       |
+
+An approval exists in three of those four runs. That is the point: the check is on the bound action and its timing, not on whether an approval record is present.
+
+## How it works
+
+```
+system.yaml ─┐
+controls/*.yaml ─┤
+                 ▼
+spans.json (OTLP) ─► evidence store ─► rule engine ─► findings ledger ─► gap report
+approvals.jsonl  ─►   (SQLite)          (per control)   (append-only,       (Markdown,
+manifest.json    ─►                                       hash-chained)      from ledger only)
+```
+
+| Part            | File                             | Notes                                                                                                                                                                                    |
+| --------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| System record   | `system.py`                      | Pydantic, strict. High-risk systems with side-effect tools must declare an approval policy; gated tools must be allowlisted.                                                             |
+| Controls        | `controls.py`, `controls/*.yaml` | One file per control: objective, owner role, severity, evidence kinds, rule, draft framework mappings.                                                                                   |
+| Generator       | `generator.py`                   | Seeded; same seed gives byte-identical files. Span names follow the OpenTelemetry GenAI conventions (`gen_ai.operation.name`, `gen_ai.tool.name`, `gen_ai.tool.call.arguments`, ...).    |
+| Evidence store  | `evidence.py`                    | Keeps evidence as it arrived. Approval digests are recomputed on ingest; a forged digest is rejected.                                                                                    |
+| Action digest   | `hashing.py`                     | SHA-256 of the tool name plus its exact arguments, as canonical JSON.                                                                                                                    |
+| Rule engine     | `engine.py`                      | One function per rule. Findings carry the span, approval and digests they used.                                                                                                          |
+| Findings ledger | `ledger.py`                      | SQLite with triggers that refuse update and delete. Each entry hashes the one before it; the head is also written to `ledger.head`, so an edit, a deleted entry or a cut tail is caught. |
+| Gap report      | `report.py`                      | Built only from ledger entries, so anyone with the ledger can rebuild and check it.                                                                                                      |
+
+Design decision: [DR-001 controls as code](docs/decisions/DR-001-controls-as-code.md).
+
+## Results
+
+39 tests, offline. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early. Case-by-case map: [docs/evals.md](docs/evals.md).
+
+```bash
+uv run pytest -q
+uv run ruff check . && uv run ruff format --check .
+```
+
+## Failure modes and limits
+
+- Evidence is only as good as the export. If a tool span is missing its arguments, HITL-01 fails with `action arguments missing from span` rather than guessing.
+- The digest compares exact arguments. A harmless formatting change in the agent (for example `"180"` against `"180.00"`) fails the match; normalise amounts at the tool boundary.
+- Phase 1 hashes but does not sign. Anyone who can rewrite both the database and the head file can rebuild a consistent chain. Ed25519 signing of the head comes in phase 3.
+- Framework references are drafts and have not been reviewed.
+
+## Next
+
+| Phase | Adds                                                                                                                        |
+| ----- | --------------------------------------------------------------------------------------------------------------------------- |
+| 2     | Evidence graph view (trace to control to finding), tool allowlist and injection controls, freshness and STALE status        |
+| 3     | Ten controls, exceptions with expiry, Ed25519-signed audit bundle with offline verify, PR comment on control impact, v0.1.0 |
 
 ## License
 
