@@ -8,10 +8,13 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from .assessment import run_assessment
 from .brand import CLI_NAME, PRODUCT_NAME
 from .controls import load_controls
 from .evidence import EvidenceStore
 from .generator import generate, write_dataset
+from .ledger import FindingsLedger
+from .report import build_report
 from .system import load_system
 
 DEFAULT_WORKSPACE = Path(".govaudit")
@@ -65,8 +68,70 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
         r = store.ingest_otlp(src / "spans.json")
         print(f"Ingested spans: {r.spans_read} read, {r.spans_new} new, {r.runs_seen} runs")
         print(f"   source '{manifest['source']}' reports {manifest['run_count']} runs")
-        print(f"   evidence store {store.path} holds {store.span_count()} spans")
+        approvals = src / "approvals.jsonl"
+        if approvals.exists():
+            a = store.ingest_approvals(approvals)
+            print(f"Ingested approvals: {a.read} read, {a.new} new, {len(a.rejected)} rejected")
+            for line in a.rejected:
+                print(f"   rejected {line}")
+        print(
+            f"   evidence store {store.path} holds {store.span_count()} spans, "
+            f"{store.approval_count()} approvals"
+        )
     return 0
+
+
+STATUS_COLOR = {"PASS": "32", "FAIL": "31", "MISSING": "33", "NOT_APPLICABLE": "90"}
+
+
+def _paint(status: str) -> str:
+    if not sys.stdout.isatty():
+        return status
+    return f"\033[1;{STATUS_COLOR[status]}m{status}\033[0m"
+
+
+def _cmd_assess(args: argparse.Namespace) -> int:
+    system = load_system(Path(args.system))
+    controls = load_controls(Path(args.controls))
+    ws = Path(args.workspace)
+    with EvidenceStore(ws / "evidence.db") as store, FindingsLedger(ws) as ledger:
+        run = run_assessment(system, controls, store, ledger, as_of=args.as_of)
+    print(f"Assessment {run.assessment_id} of {system.record.id}")
+    for r in run.results:
+        bad = [f for f in r.findings if f.status in ("FAIL", "MISSING")]
+        print(f"   {r.control_id:<8} {_paint(r.status):<16} {r.checked:>3} checked  {r.title}")
+        for f in bad:
+            print(f"            {f.status} {f.subject[:16]}  {f.reason}")
+    print(f"   findings hash {run.findings_hash}")
+    print(f"   ledger head   #{run.head_seq} {run.head_hash}")
+    failing = any(r.status in ("FAIL", "MISSING") and r.severity == "critical" for r in run.results)
+    return 2 if failing and args.fail_on_critical else 0
+
+
+def _cmd_report(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace)
+    with FindingsLedger(ws) as ledger:
+        text = build_report(ledger, args.assessment)
+    out = Path(args.out) if args.out else ws / "gap-report.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    print(f"Gap report written to {out}")
+    if args.print:
+        print()
+        print(text)
+    return 0
+
+
+def _cmd_verify(args: argparse.Namespace) -> int:
+    with FindingsLedger(Path(args.workspace)) as ledger:
+        v = ledger.verify()
+    if v.ok:
+        print(f"Integrity {_paint('PASS')}: {v.checked} ledger entries, head #{v.head_seq}")
+        print(f"   head hash {v.head_hash}")
+        return 0
+    print(f"Integrity {_paint('FAIL')} at entry {v.first_bad_seq}: {v.reason}")
+    print(f"   {v.checked} entries checked before the break")
+    return 1
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -90,6 +155,24 @@ def build_parser() -> argparse.ArgumentParser:
     i = sub.add_parser("ingest", help="load a generated or exported folder into the store")
     i.add_argument("source", help="folder with spans.json and manifest.json")
     i.set_defaults(func=_cmd_ingest)
+
+    a = sub.add_parser("assess", help="run every control and append findings to the ledger")
+    a.add_argument("--system", default="examples/refund-agent/system.yaml")
+    a.add_argument("--controls", default="controls")
+    a.add_argument("--as-of", help="evidence timestamp to record (default: now, UTC)")
+    a.add_argument(
+        "--fail-on-critical", action="store_true", help="exit 2 if a critical control fails"
+    )
+    a.set_defaults(func=_cmd_assess)
+
+    r = sub.add_parser("report", help="write the Markdown gap report from the ledger")
+    r.add_argument("--assessment", help="assessment id (default: latest)")
+    r.add_argument("--out", help="output path (default: <workspace>/gap-report.md)")
+    r.add_argument("--print", action="store_true", help="also print the report")
+    r.set_defaults(func=_cmd_report)
+
+    vf = sub.add_parser("verify", help="check the findings ledger's hash chain")
+    vf.set_defaults(func=_cmd_verify)
     return p
 
 
