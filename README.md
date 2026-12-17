@@ -62,6 +62,8 @@ An approval exists in three of those four runs. That is the point: the check is 
 
 ## How it works
 
+User journey, flows, state and architecture diagrams, with a storyboard: [docs/diagrams](docs/diagrams/README.md).
+
 ```
 system.yaml ─┐
 controls/*.yaml ─┤
@@ -86,7 +88,7 @@ Design decision: [DR-001 controls as code](docs/decisions/DR-001-controls-as-cod
 
 ## Results
 
-42 tests, offline. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early. Case-by-case map: [docs/evals.md](docs/evals.md).
+45 tests, offline. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early. Case-by-case map: [docs/evals.md](docs/evals.md).
 
 ```bash
 uv run pytest -q
