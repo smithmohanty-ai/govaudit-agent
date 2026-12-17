@@ -1,0 +1,34 @@
+#!/bin/sh
+# Rejects commit messages that carry co-author trailers or "generated with" lines.
+# Extra blocked terms can be listed one per line in .git/info/blocked-terms
+# (a local file that is never committed).
+
+msg_file="$1"
+status=0
+
+if grep -qiE '^[[:space:]]*co-authored-by:' "$msg_file"; then
+  echo "commit-msg: co-author trailers are not allowed in this repo." >&2
+  status=1
+fi
+
+if grep -qiE 'generated (with|by)' "$msg_file"; then
+  echo "commit-msg: 'generated with' lines are not allowed in this repo." >&2
+  status=1
+fi
+
+terms_file="$(git rev-parse --git-dir)/info/blocked-terms"
+if [ -f "$terms_file" ]; then
+  while IFS= read -r term; do
+    [ -z "$term" ] && continue
+    case "$term" in \#*) continue ;; esac
+    if grep -qiF -- "$term" "$msg_file"; then
+      echo "commit-msg: message contains a blocked term from .git/info/blocked-terms." >&2
+      status=1
+    fi
+  done < "$terms_file"
+fi
+
+if [ "$status" -ne 0 ]; then
+  echo "commit-msg: commit rejected. Edit the message and try again." >&2
+fi
+exit "$status"

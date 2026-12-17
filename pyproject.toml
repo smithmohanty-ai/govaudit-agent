@@ -1,0 +1,38 @@
+[project]
+name = "govaudit-agent"
+version = "0.0.1"
+description = "Executable governance controls checked against agent traces and approvals, with a tamper-evident findings ledger."
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Smith Mohanty" }]
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+govaudit = "govaudit_agent.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/govaudit_agent"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

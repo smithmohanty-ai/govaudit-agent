@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+
+# Secrets
+.env
+.env.*
+
+# Local run output (evidence store, findings ledger, reports, generated traces)
+.govaudit/
+data/
+
+# Local tool and editor files
+.idea/
+.vscode/
+*.local.md
+.DS_Store
+
+# Demo recordings live in GitHub release assets, not in git history
+*.mp4
+*.mov
+*.cast

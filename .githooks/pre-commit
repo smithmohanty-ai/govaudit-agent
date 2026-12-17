@@ -1,0 +1,24 @@
+#!/bin/sh
+# Blocks a commit whose staged lines contain a term from .git/info/blocked-terms
+# (a local, uncommitted list: tool names, employer and customer names).
+
+terms_file="$(git rev-parse --git-dir)/info/blocked-terms"
+[ -f "$terms_file" ] || exit 0
+
+added="$(git diff --cached -U0 --no-color | grep '^+' | grep -v '^+++')"
+[ -z "$added" ] && exit 0
+
+status=0
+while IFS= read -r term; do
+  [ -z "$term" ] && continue
+  case "$term" in \#*) continue ;; esac
+  if printf '%s\n' "$added" | grep -qiF -- "$term"; then
+    echo "pre-commit: staged changes contain a blocked term from .git/info/blocked-terms." >&2
+    status=1
+  fi
+done < "$terms_file"
+
+if [ "$status" -ne 0 ]; then
+  echo "pre-commit: commit rejected. Run 'git diff --cached' to find the line." >&2
+fi
+exit "$status"
