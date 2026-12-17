@@ -105,3 +105,9 @@ def test_cli_end_to_end(tmp_path, capsys):
     assert main(["--workspace", ws, "verify"]) == 0
     out = capsys.readouterr().out
     assert "no approval for action" in out and "Integrity PASS" in out
+
+
+def test_report_escapes_untrusted_values():
+    from govaudit_agent.report import _md
+
+    assert _md("a`b|c\n## fake heading") == "a'b/c ## fake heading"

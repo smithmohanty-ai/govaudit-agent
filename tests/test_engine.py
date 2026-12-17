@@ -111,3 +111,25 @@ def test_out_of_scope_tier_is_not_applicable(system, controls, make_store):
         update={"record": system.record.model_copy(update={"risk_tier": "low"})}
     )
     assert _result(assess(low, controls, store), "HITL-01").status == e.NOT_APPLICABLE
+
+
+def test_one_approval_cannot_cover_two_actions(system, controls, make_store):
+    """A second identical refund in the same run must not reuse the first approval."""
+
+    def duplicate_refund(ds):
+        spans = ds.spans["resourceSpans"][0]["scopeSpans"][0]["spans"]
+        run_id = ds.approvals[0]["run_id"]
+        pay = next(
+            s for s in spans if s["traceId"] == run_id and s["name"].endswith("issue_refund")
+        )
+        twin = dict(pay, spanId="f" * 16)
+        twin["startTimeUnixNano"] = str(int(pay["startTimeUnixNano"]) + 5_000_000_000)
+        twin["endTimeUnixNano"] = str(int(pay["endTimeUnixNano"]) + 5_000_000_000)
+        spans.append(twin)
+
+    store, ds, _ = make_store(seed=7, mutate=duplicate_refund)
+    run_id = ds.approvals[0]["run_id"]
+    hitl = _result(assess(system, controls, store), "HITL-01")
+    mine = [f for f in hitl.findings if f.subject == run_id]
+    assert [f.status for f in mine] == [e.PASS, e.FAIL]
+    assert mine[1].reason == e.ALREADY_USED

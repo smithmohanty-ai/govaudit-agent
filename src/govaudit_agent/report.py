@@ -16,11 +16,19 @@ ICON = {"PASS": "PASS", "FAIL": "**FAIL**", "MISSING": "**MISSING**", "NOT_APPLI
 
 
 def _short(h: str, n: int = 12) -> str:
-    return h[:n]
+    return _md(h[:n])
+
+
+def _md(value: Any) -> str:
+    """Evidence values come from traces and approval events, which an agent or a
+    person can influence. Keep them on one line and unable to break out of a code
+    span or a table cell."""
+    text = " ".join(str(value).split())
+    return text.replace("`", "'").replace("|", "/")
 
 
 def _args(a: dict[str, Any]) -> str:
-    return ", ".join(f"{k}={v}" for k, v in sorted(a.items()))
+    return ", ".join(f"{_md(k)}={_md(v)}" for k, v in sorted(a.items()))
 
 
 def _chain_hitl(e: dict[str, Any], body: dict[str, Any]) -> list[str]:
@@ -30,26 +38,30 @@ def _chain_hitl(e: dict[str, Any], body: dict[str, Any]) -> list[str]:
         f"1. **System record** `{e['system']['path']}` sha256 `{_short(e['system']['digest'])}`: "
         f"gated tools {pol.get('gated_tools')}, approver roles {pol.get('approver_roles')}, "
         f"approval valid for {pol.get('max_age_minutes')} min.",
-        f"2. **Run** `{ev['run_id']}`.",
+        f"2. **Run** `{_md(ev['run_id'])}`.",
     ]
     span = ev["action_span"]
     action = ev.get("action")
     if action:
         lines.append(
-            f"3. **Action span** `{span['span_id']}` `{span['name']}` started {span['start']}, "
-            f"call `{span['tool_call_id']}`, arguments {_args(action['arguments'])}, "
+            f"3. **Action span** `{_md(span['span_id'])}` `{_md(span['name'])}` "
+            f"started {_md(span['start'])}, "
+            f"call `{_md(span['tool_call_id'])}`, arguments {_args(action['arguments'])}, "
             f"action digest `{_short(ev['action_digest'])}`."
         )
     else:
-        lines.append(f"3. **Action span** `{span['span_id']}` `{span['name']}` has no arguments.")
+        lines.append(
+            f"3. **Action span** `{_md(span['span_id'])}` `{_md(span['name'])}` has no arguments."
+        )
     considered = ev.get("approvals_considered", [])
     if not considered:
         lines.append("4. **Approval**: none recorded for this run.")
     for a in considered:
         match = "matches" if a["action_digest"] == ev.get("action_digest") else "does not match"
         lines.append(
-            f"4. **Approval** `{a['approval_id']}` by {a['approver']['name']} "
-            f"({a['approver']['role']}) at {a['approved_at']}, expires {a['expires_at']}, "
+            f"4. **Approval** `{_md(a['approval_id'])}` by {_md(a['approver']['name'])} "
+            f"({_md(a['approver']['role'])}) at {_md(a['approved_at'])}, "
+            f"expires {_md(a['expires_at'])}, "
             f"approved {_args(a['approved_arguments'])}, digest `{_short(a['action_digest'])}` "
             f"({match} the action)."
         )
@@ -61,16 +73,17 @@ def _chain_log(body: dict[str, Any]) -> list[str]:
     lines = []
     if "source" in ev:
         lines.append(
-            f"1. **Source** '{ev['source']}' reports {ev['reported_runs']} runs for "
-            f"{ev['window'][0]} to {ev['window'][1]}; {ev['ingested_runs']} are in the evidence."
+            f"1. **Source** '{_md(ev['source'])}' reports {_md(ev['reported_runs'])} runs for "
+            f"{_md(ev['window'][0])} to {_md(ev['window'][1])}; "
+            f"{_md(ev['ingested_runs'])} are in the evidence."
         )
     for rid in ev.get("missing_run_ids", []):
-        lines.append(f"   - missing run `{rid}`")
+        lines.append(f"   - missing run `{_md(rid)}`")
     if "run_id" in ev:
-        lines.append(f"1. **Run** `{ev['run_id']}`.")
+        lines.append(f"1. **Run** `{_md(ev['run_id'])}`.")
     owner = ev.get("owner")
     if owner:
-        lines.append(f"2. **Owner to chase**: {owner['name']}, {owner['role']}.")
+        lines.append(f"2. **Owner to chase**: {_md(owner['name'])}, {_md(owner['role'])}.")
     return lines
 
 
@@ -86,13 +99,14 @@ def build_report(ledger: FindingsLedger, assessment_id: str | None = None) -> st
     c = completed["body"]
 
     out = [
-        f"# Gap report: {s['system']['name']}",
+        f"# Gap report: {_md(s['system']['name'])}",
         "",
-        f"Assessment `{aid}` · evidence as of {s['as_of']} · {PRODUCT_NAME}",
+        f"Assessment `{aid}` · evidence as of {_md(s['as_of'])} · {PRODUCT_NAME}",
         "",
-        f"- System record `{s['system']['path']}` sha256 `{s['system']['digest']}`",
-        f"- Evidence: {s['evidence_counts']['runs']} runs, {s['evidence_counts']['spans']} spans, "
-        f"{s['evidence_counts']['approvals']} approvals",
+        f"- System record `{_md(s['system']['path'])}` sha256 `{_md(s['system']['digest'])}`",
+        f"- Evidence: {_md(s['evidence_counts']['runs'])} runs, "
+        f"{_md(s['evidence_counts']['spans'])} spans, "
+        f"{_md(s['evidence_counts']['approvals'])} approvals",
         f"- Findings hash `{c['findings_hash']}`",
         f"- Ledger entries {started['seq']} to {completed['seq']}, head hash `{completed['hash']}`",
         "",
@@ -104,8 +118,9 @@ def build_report(ledger: FindingsLedger, assessment_id: str | None = None) -> st
     for r in c["results"]:
         bad = r["counts"].get("FAIL", 0) + r["counts"].get("MISSING", 0)
         out.append(
-            f"| {r['control_id']} | {r['title']} | {r['severity']} | {ICON[r['status']]} "
-            f"| {r['checked']} | {bad} |"
+            f"| {_md(r['control_id'])} | {_md(r['title'])} | {_md(r['severity'])} "
+            f"| {ICON[r['status']]} "
+            f"| {_md(r['checked'])} | {bad} |"
         )
 
     gaps = [f for f in findings if f["body"]["status"] in ("FAIL", "MISSING")]
@@ -115,9 +130,10 @@ def build_report(ledger: FindingsLedger, assessment_id: str | None = None) -> st
     for f in gaps:
         b = f["body"]
         out += [
-            f"### {b['control_id']} {b['status']}: {b['reason']}",
+            f"### {_md(b['control_id'])} {_md(b['status'])}: {_md(b['reason'])}",
             "",
-            f"Subject `{b['subject']}` · ledger entry {f['seq']} hash `{_short(f['hash'], 16)}`",
+            f"Subject `{_md(b['subject'])}` · ledger entry {f['seq']} "
+            f"hash `{_short(f['hash'], 16)}`",
             "",
             "Evidence chain:",
             "",
@@ -136,7 +152,7 @@ def build_report(ledger: FindingsLedger, assessment_id: str | None = None) -> st
     for f in passes:
         by_control[f["body"]["control_id"]] = by_control.get(f["body"]["control_id"], 0) + 1
     for cid, n in sorted(by_control.items()):
-        out.append(f"- {cid}: {n} finding(s) passed")
+        out.append(f"- {_md(cid)}: {n} finding(s) passed")
     out += [
         "",
         "## Framework mappings (draft, not reviewed)",
@@ -146,7 +162,9 @@ def build_report(ledger: FindingsLedger, assessment_id: str | None = None) -> st
     ]
     for cid, maps in s["frameworks"].items():
         for m in maps:
-            out.append(f"| {cid} | {m['framework']} | {m['ref']} ({m['status']}) |")
+            out.append(
+                f"| {_md(cid)} | {_md(m['framework'])} | {_md(m['ref'])} ({_md(m['status'])}) |"
+            )
     out += [
         "",
         f"Check this report's source: `govaudit verify` walks ledger entries 1 to "

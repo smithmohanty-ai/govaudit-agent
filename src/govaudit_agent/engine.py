@@ -25,6 +25,7 @@ DIGEST_MISMATCH = "action digest mismatch"
 ROLE_NOT_ALLOWED = "approver role not allowed"
 AFTER_ACTION = "approval after action"
 EXPIRED = "approval expired"
+ALREADY_USED = "approval already used by an earlier action"
 NO_ARGUMENTS = "action arguments missing from span"
 
 
@@ -100,8 +101,13 @@ def rule_system_record_complete(
 
 
 def _judge_action(
-    call: dict[str, Any], approvals: list[dict[str, Any]], system: LoadedSystem
+    call: dict[str, Any],
+    approvals: list[dict[str, Any]],
+    system: LoadedSystem,
+    used: set[str],
 ) -> tuple[str, str, dict[str, Any]]:
+    """Judge one gated action. Each approval authorises one action only: ids in
+    `used` were already spent on an earlier action and are skipped."""
     policy = system.record.approval_policy
     assert policy is not None
     tool = call["tool_name"]
@@ -137,13 +143,17 @@ def _judge_action(
     action_at = datetime.fromtimestamp(call["start_ns"] / 1e9, tz=UTC)
     max_age = timedelta(minutes=policy.max_age_minutes)
     before = []
-    for a in allowed:
+    unspent = [a for a in allowed if a["approval_id"] not in used]
+    if not unspent:
+        return FAIL, ALREADY_USED, evidence
+    for a in unspent:
         approved_at = _parse_iso(a["approved_at"])
         if approved_at >= action_at:
             continue
         before.append(a)
         valid_until = min(_parse_iso(a["expires_at"]), approved_at + max_age)
         if action_at <= valid_until:
+            used.add(a["approval_id"])
             evidence["approval_used"] = a["approval_id"]
             evidence["seconds_before_action"] = round((action_at - approved_at).total_seconds())
             return PASS, "approved before action", evidence
@@ -157,9 +167,10 @@ def rule_approval_before_action(
     if policy is None:
         return [Finding(lc.control.id, NOT_APPLICABLE, system.record.id, "no approval policy")]
     findings = []
+    used: set[str] = set()  # tool_calls() is ordered by start time
     for call in store.tool_calls(policy.gated_tools):
         status, reason, evidence = _judge_action(
-            call, store.approvals_for_run(call["trace_id"]), system
+            call, store.approvals_for_run(call["trace_id"]), system, used
         )
         evidence["policy"] = policy.model_dump()
         evidence["system_digest"] = system.digest

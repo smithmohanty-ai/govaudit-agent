@@ -56,6 +56,8 @@ The four HITL-01 failures, each with a fixed reason:
 | late              | approval logged 4 s after the payment span   | `approval after action`  |
 | expired           | approved 35 min before payment, valid for 30 | `approval expired`       |
 
+Each approval authorises one action: a second identical refund in the same run fails with `approval already used by an earlier action`.
+
 An approval exists in three of those four runs. That is the point: the check is on the bound action and its timing, not on whether an approval record is present.
 
 ## How it works
@@ -84,7 +86,7 @@ Design decision: [DR-001 controls as code](docs/decisions/DR-001-controls-as-cod
 
 ## Results
 
-39 tests, offline. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early. Case-by-case map: [docs/evals.md](docs/evals.md).
+41 tests, offline. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early. Case-by-case map: [docs/evals.md](docs/evals.md).
 
 ```bash
 uv run pytest -q
@@ -96,6 +98,7 @@ uv run ruff check . && uv run ruff format --check .
 - Evidence is only as good as the export. If a tool span is missing its arguments, HITL-01 fails with `action arguments missing from span` rather than guessing.
 - The digest compares exact arguments. A harmless formatting change in the agent (for example `"180"` against `"180.00"`) fails the match; normalise amounts at the tool boundary.
 - Phase 1 hashes but does not sign. Anyone who can rewrite both the database and the head file can rebuild a consistent chain. Ed25519 signing of the head comes in phase 3.
+- Evidence values (span names, arguments, approver names) are escaped in the Markdown report so a crafted value cannot add headings or table rows.
 - Framework references are drafts and have not been reviewed.
 
 ## Next
