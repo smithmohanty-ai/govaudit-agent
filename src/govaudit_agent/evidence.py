@@ -1,0 +1,164 @@
+"""Evidence store: spans, approvals and source manifests in one SQLite file.
+
+The store keeps evidence as it arrived. It never decides whether a control passed;
+that is the rule engine's job.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS spans (
+    trace_id TEXT NOT NULL,
+    span_id TEXT NOT NULL,
+    parent_span_id TEXT,
+    name TEXT NOT NULL,
+    start_ns INTEGER NOT NULL,
+    end_ns INTEGER NOT NULL,
+    operation TEXT,
+    tool_name TEXT,
+    status_code INTEGER,
+    attributes TEXT NOT NULL,
+    resource TEXT NOT NULL,
+    PRIMARY KEY (trace_id, span_id)
+);
+CREATE INDEX IF NOT EXISTS spans_tool ON spans (tool_name);
+CREATE TABLE IF NOT EXISTS sources (
+    name TEXT PRIMARY KEY,
+    run_count INTEGER NOT NULL,
+    run_ids TEXT NOT NULL,
+    window_start TEXT,
+    window_end TEXT
+);
+"""
+
+
+def _value(v: dict[str, Any]) -> Any:
+    if "stringValue" in v:
+        return v["stringValue"]
+    if "intValue" in v:
+        return int(v["intValue"])
+    if "doubleValue" in v:
+        return float(v["doubleValue"])
+    if "boolValue" in v:
+        return bool(v["boolValue"])
+    if "arrayValue" in v:
+        return [_value(x) for x in v["arrayValue"].get("values", [])]
+    return None
+
+
+def _attrs(items: list[dict[str, Any]] | None) -> dict[str, Any]:
+    return {a["key"]: _value(a.get("value", {})) for a in items or []}
+
+
+@dataclass(frozen=True)
+class IngestResult:
+    spans_read: int
+    spans_new: int
+    runs_seen: int
+
+
+class EvidenceStore:
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.path = path
+        self.db = sqlite3.connect(path)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript(SCHEMA)
+
+    def close(self) -> None:
+        self.db.close()
+
+    def __enter__(self) -> EvidenceStore:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    # ---- ingest -------------------------------------------------------------
+
+    def ingest_otlp(self, path: Path) -> IngestResult:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        read = new = 0
+        traces: set[str] = set()
+        with self.db:
+            for rs in doc.get("resourceSpans", []):
+                resource = _attrs(rs.get("resource", {}).get("attributes"))
+                for ss in rs.get("scopeSpans", []):
+                    for s in ss.get("spans", []):
+                        read += 1
+                        attrs = _attrs(s.get("attributes"))
+                        traces.add(s["traceId"])
+                        cur = self.db.execute(
+                            "INSERT OR IGNORE INTO spans VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                            (
+                                s["traceId"],
+                                s["spanId"],
+                                s.get("parentSpanId"),
+                                s["name"],
+                                int(s["startTimeUnixNano"]),
+                                int(s["endTimeUnixNano"]),
+                                attrs.get("gen_ai.operation.name"),
+                                attrs.get("gen_ai.tool.name"),
+                                s.get("status", {}).get("code"),
+                                json.dumps(attrs, sort_keys=True),
+                                json.dumps(resource, sort_keys=True),
+                            ),
+                        )
+                        new += cur.rowcount
+        return IngestResult(spans_read=read, spans_new=new, runs_seen=len(traces))
+
+    def ingest_manifest(self, path: Path) -> dict[str, Any]:
+        m = json.loads(path.read_text(encoding="utf-8"))
+        if m["run_count"] != len(m["run_ids"]):
+            raise ValueError(f"{path}: run_count does not match the run_ids listed")
+        with self.db:
+            self.db.execute(
+                "INSERT OR REPLACE INTO sources VALUES (?,?,?,?,?)",
+                (
+                    m["source"],
+                    m["run_count"],
+                    json.dumps(m["run_ids"]),
+                    m.get("window_start"),
+                    m.get("window_end"),
+                ),
+            )
+        return m
+
+    # ---- queries ------------------------------------------------------------
+
+    def span_count(self) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM spans").fetchone()[0]
+
+    def run_ids(self) -> set[str]:
+        return {r[0] for r in self.db.execute("SELECT DISTINCT trace_id FROM spans")}
+
+    def spans_for_run(self, run_id: str) -> list[dict[str, Any]]:
+        rows = self.db.execute(
+            "SELECT * FROM spans WHERE trace_id = ? ORDER BY start_ns", (run_id,)
+        ).fetchall()
+        return [self._span(r) for r in rows]
+
+    def tool_calls(self, tools: list[str]) -> list[dict[str, Any]]:
+        marks = ",".join("?" * len(tools))
+        rows = self.db.execute(
+            f"SELECT * FROM spans WHERE tool_name IN ({marks}) ORDER BY start_ns, trace_id",
+            tools,
+        ).fetchall()
+        return [self._span(r) for r in rows]
+
+    def sources(self) -> list[dict[str, Any]]:
+        rows = self.db.execute("SELECT * FROM sources ORDER BY name").fetchall()
+        return [{**dict(r), "run_ids": json.loads(r["run_ids"])} for r in rows]
+
+    @staticmethod
+    def _span(r: sqlite3.Row) -> dict[str, Any]:
+        d = dict(r)
+        d["attributes"] = json.loads(d["attributes"])
+        d["resource"] = json.loads(d["resource"])
+        return d
