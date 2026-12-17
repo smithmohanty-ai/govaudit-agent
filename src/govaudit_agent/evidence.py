@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .hashing import action_digest, canonical_json
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS spans (
     trace_id TEXT NOT NULL,
@@ -28,6 +30,19 @@ CREATE TABLE IF NOT EXISTS spans (
     PRIMARY KEY (trace_id, span_id)
 );
 CREATE INDEX IF NOT EXISTS spans_tool ON spans (tool_name);
+CREATE TABLE IF NOT EXISTS approvals (
+    approval_id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    decision TEXT NOT NULL,
+    approver_name TEXT NOT NULL,
+    approver_role TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    arguments TEXT NOT NULL,
+    action_digest TEXT NOT NULL,
+    approved_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS approvals_run ON approvals (run_id);
 CREATE TABLE IF NOT EXISTS sources (
     name TEXT PRIMARY KEY,
     run_count INTEGER NOT NULL,
@@ -54,6 +69,13 @@ def _value(v: dict[str, Any]) -> Any:
 
 def _attrs(items: list[dict[str, Any]] | None) -> dict[str, Any]:
     return {a["key"]: _value(a.get("value", {})) for a in items or []}
+
+
+@dataclass(frozen=True)
+class ApprovalIngestResult:
+    read: int
+    new: int
+    rejected: list[str]
 
 
 @dataclass(frozen=True)
@@ -113,6 +135,41 @@ class EvidenceStore:
                         new += cur.rowcount
         return IngestResult(spans_read=read, spans_new=new, runs_seen=len(traces))
 
+    def ingest_approvals(self, path: Path) -> ApprovalIngestResult:
+        """Load approval events. An event whose stated digest does not match its own
+        action is rejected: the digest is recomputed here, never trusted."""
+        read = new = 0
+        rejected: list[str] = []
+        with self.db:
+            for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if not line.strip():
+                    continue
+                read += 1
+                e = json.loads(line)
+                tool = e["action"]["tool"]
+                args = e["action"]["arguments"]
+                computed = action_digest(tool, args)
+                if computed != e.get("action_digest"):
+                    rejected.append(f"line {line_no} ({e.get('approval_id')}): digest mismatch")
+                    continue
+                cur = self.db.execute(
+                    "INSERT OR IGNORE INTO approvals VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        e["approval_id"],
+                        e["run_id"],
+                        e["decision"],
+                        e["approver"]["name"],
+                        e["approver"]["role"],
+                        tool,
+                        canonical_json(args),
+                        computed,
+                        e["approved_at"],
+                        e["expires_at"],
+                    ),
+                )
+                new += cur.rowcount
+        return ApprovalIngestResult(read=read, new=new, rejected=rejected)
+
     def ingest_manifest(self, path: Path) -> dict[str, Any]:
         m = json.loads(path.read_text(encoding="utf-8"))
         if m["run_count"] != len(m["run_ids"]):
@@ -151,6 +208,16 @@ class EvidenceStore:
             tools,
         ).fetchall()
         return [self._span(r) for r in rows]
+
+    def approvals_for_run(self, run_id: str) -> list[dict[str, Any]]:
+        rows = self.db.execute(
+            "SELECT * FROM approvals WHERE run_id = ? ORDER BY approved_at, approval_id",
+            (run_id,),
+        ).fetchall()
+        return [{**dict(r), "arguments": json.loads(r["arguments"])} for r in rows]
+
+    def approval_count(self) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM approvals").fetchone()[0]
 
     def sources(self) -> list[dict[str, Any]]:
         rows = self.db.execute("SELECT * FROM sources ORDER BY name").fetchall()
