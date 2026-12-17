@@ -1,0 +1,24 @@
+id: HITL-01
+version: "1"
+title: A person approves each gated action before it runs
+objective: >-
+  Every call to a gated tool (for the refund agent, issue_refund) is preceded by an
+  approval from an allowed role, for the same run and the exact same action, that has
+  not expired when the action starts.
+owner_role: Finance controller
+severity: critical
+applies_to_risk_tiers: [high]
+evidence: [system_record, spans, approvals]
+check:
+  rule: approval_before_action
+  params:
+    # Gated tools, allowed roles and maximum approval age come from the system
+    # record's approval_policy, so the control and the system cannot drift apart.
+    use_system_approval_policy: true
+frameworks:
+  - framework: EU AI Act
+    ref: Article 14 (human oversight)
+    status: draft
+  - framework: NIST AI RMF 1.0
+    ref: GOVERN 3.2 (roles for human-AI oversight)
+    status: draft

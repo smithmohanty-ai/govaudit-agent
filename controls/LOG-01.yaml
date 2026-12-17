@@ -1,0 +1,21 @@
+id: LOG-01
+version: "1"
+title: Every run the source reports is present in the evidence
+objective: >-
+  The number of runs the agent's trace source says it exported equals the number of
+  runs ingested, and each run has a root agent span. Missing runs are listed by id.
+owner_role: Platform operations lead
+severity: critical
+applies_to_risk_tiers: [low, medium, high]
+evidence: [spans, source_manifest]
+check:
+  rule: log_coverage
+  params:
+    root_operation: invoke_agent
+frameworks:
+  - framework: EU AI Act
+    ref: Article 12 (record-keeping)
+    status: draft
+  - framework: NIST AI RMF 1.0
+    ref: MANAGE 4.1 (post-deployment monitoring)
+    status: draft

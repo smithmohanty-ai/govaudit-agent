@@ -9,6 +9,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from .brand import CLI_NAME, PRODUCT_NAME
+from .controls import load_controls
 from .evidence import EvidenceStore
 from .generator import generate, write_dataset
 from .system import load_system
@@ -29,6 +30,15 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     rec = loaded.record
     print(f"OK system {rec.id} (risk tier {rec.risk_tier}, owner {rec.owner.name})")
     print(f"   sha256 {loaded.digest}")
+    if args.controls:
+        try:
+            controls = load_controls(Path(args.controls))
+        except (ValidationError, ValueError) as exc:
+            print(f"INVALID controls in {args.controls}\n{exc}", file=sys.stderr)
+            return 1
+        for lc in controls:
+            c = lc.control
+            print(f"OK control {c.id:<8} {c.severity:<8} rule {c.check.rule}")
     return 0
 
 
@@ -66,6 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     v = sub.add_parser("validate", help="validate a system record")
     v.add_argument("system", help="path to system.yaml")
+    v.add_argument("--controls", help="folder of control YAML files to validate too")
     v.set_defaults(func=_cmd_validate)
 
     g = sub.add_parser("generate", help="write seeded synthetic traces and approvals")

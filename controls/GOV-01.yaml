@@ -1,0 +1,21 @@
+id: GOV-01
+version: "1"
+title: System is registered with an owner and pinned versions
+objective: >-
+  Every agent in scope has a system record naming its accountable owner, its risk tier,
+  and the exact model, prompt, tool and eval versions that run in production.
+owner_role: AI governance lead
+severity: critical
+applies_to_risk_tiers: [low, medium, high]
+evidence: [system_record]
+check:
+  rule: system_record_complete
+  params:
+    require_eval_version: true
+frameworks:
+  - framework: NIST AI RMF 1.0
+    ref: GOVERN 1.6 (inventory of AI systems)
+    status: draft
+  - framework: EU AI Act
+    ref: Article 11 (technical documentation)
+    status: draft
