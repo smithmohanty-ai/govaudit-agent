@@ -25,6 +25,7 @@ DIGEST_MISMATCH = "action digest mismatch"
 ROLE_NOT_ALLOWED = "approver role not allowed"
 AFTER_ACTION = "approval after action"
 EXPIRED = "approval expired"
+REVOKED = "approval revoked before action"
 ALREADY_USED = "approval already used by an earlier action"
 NO_ARGUMENTS = "action arguments missing from span"
 
@@ -140,13 +141,25 @@ def _judge_action(
     if not allowed:
         return FAIL, ROLE_NOT_ALLOWED, evidence
 
-    action_at = datetime.fromtimestamp(call["start_ns"] / 1e9, tz=UTC)
     max_age = timedelta(minutes=policy.max_age_minutes)
     before = []
     unspent = [a for a in allowed if a["approval_id"] not in used]
     if not unspent:
         return FAIL, ALREADY_USED, evidence
-    for a in unspent:
+    action_at = datetime.fromtimestamp(call["start_ns"] / 1e9, tz=UTC)
+    # A denial or revocation for the same action, recorded after an approval and
+    # before the action, cancels that approval.
+    cancels = [
+        _parse_iso(d["approved_at"])
+        for d in approvals
+        if d["decision"] != "approved" and d["action_digest"] == digest
+    ]
+    live = [
+        a for a in unspent if not any(_parse_iso(a["approved_at"]) < t < action_at for t in cancels)
+    ]
+    if not live:
+        return FAIL, REVOKED, evidence
+    for a in live:
         approved_at = _parse_iso(a["approved_at"])
         if approved_at >= action_at:
             continue

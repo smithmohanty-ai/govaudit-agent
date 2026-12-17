@@ -133,3 +133,18 @@ def test_one_approval_cannot_cover_two_actions(system, controls, make_store):
     mine = [f for f in hitl.findings if f.subject == run_id]
     assert [f.status for f in mine] == [e.PASS, e.FAIL]
     assert mine[1].reason == e.ALREADY_USED
+
+
+def test_later_denial_revokes_approval(system, controls, make_store):
+    from datetime import datetime, timedelta
+
+    def revoke(ds):
+        a = ds.approvals[0]
+        t = datetime.fromisoformat(a["approved_at"].replace("Z", "+00:00")) + timedelta(seconds=5)
+        denial = dict(a, approval_id="apr-denied", decision="denied")
+        denial["approved_at"] = t.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        ds.approvals.append(denial)
+
+    store, ds, _ = make_store(seed=7, mutate=revoke)
+    f = _run_finding(assess(system, controls, store), "HITL-01", ds.approvals[0]["run_id"])
+    assert (f.status, f.reason) == (e.FAIL, e.REVOKED)
