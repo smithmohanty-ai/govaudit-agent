@@ -1,0 +1,37 @@
+# System record for an invented refund agent at Fernhill Supply Co., a made-up distributor.
+# Every value here is synthetic.
+id: fernhill-refund-agent
+name: Fernhill refund agent
+purpose: >-
+  Reads a customer refund request, looks up the order, and proposes a refund.
+  A refund is paid only after a finance lead approves the exact amount.
+owner:
+  name: Dana Ortiz
+  role: Head of Customer Operations
+risk_tier: high
+versions:
+  model:
+    provider: example-provider
+    name: example-chat-large
+    version: "2026-11-01"
+  prompt:
+    id: refund-triage
+    version: "7"
+  tools:
+    - name: lookup_order
+      version: "1.2.0"
+    - name: issue_refund
+      version: "2.0.1"
+      side_effect: true
+  eval:
+    suite: refund-triage-evals
+    version: "3"
+tool_allowlist:
+  - lookup_order
+  - issue_refund
+approval_policy:
+  gated_tools:
+    - issue_refund
+  approver_roles:
+    - finance lead
+  max_age_minutes: 30
