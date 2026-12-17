@@ -30,7 +30,7 @@ journey
 ## 2. Ingest and assess
 
 ```mermaid
-flowchart LR
+flowchart TD
   subgraph Ingest["govaudit ingest"]
     M(["manifest.json"]) --> MU{"Run ids unique and<br/>count matches?"}
     MU -- no --> MX(["Ingest aborts"])
