@@ -47,7 +47,7 @@ export const missingId = (r: string) => `missing:${r}`;
 export const short = (h: string, n = 8) => h.slice(0, n);
 
 export function isGap(f: Finding) {
-  return f.status === "FAIL" || f.status === "MISSING";
+  return f.status === "FAIL" || f.status === "MISSING" || f.status === "STALE";
 }
 
 function approvalTone(f: Finding, a: ApprovalConsidered): EdgeTone {
@@ -91,7 +91,7 @@ export function buildGraph(b: Bundle): { nodes: GNode[]; edges: GEdge[] } {
       tone:
         c.status === "PASS"
           ? "ok"
-          : c.status === "NOT_APPLICABLE"
+          : c.status === "NOT_APPLICABLE" || c.status === "EXCEPTED"
             ? "neutral"
             : "bad",
     });

@@ -1,6 +1,6 @@
 // The shape `govaudit export-ui` writes and GET /api/bundle returns.
 
-export type Status = "PASS" | "FAIL" | "MISSING" | "NOT_APPLICABLE";
+export type Status = "PASS" | "FAIL" | "MISSING" | "STALE" | "EXCEPTED" | "NOT_APPLICABLE";
 
 export type Approver = { name: string; role: string };
 

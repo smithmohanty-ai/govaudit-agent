@@ -16,7 +16,7 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${SHOTS}/${name}` });
 }
 
-test("graph renders every seeded run and the three controls", async ({
+test("graph renders every seeded run and the seven controls", async ({
   page,
 }) => {
   await page.goto("/?sample=clean");
@@ -25,7 +25,7 @@ test("graph renders every seeded run and the three controls", async ({
     clean.runs.length,
   );
   expect(clean.runs.length).toBe(25);
-  await expect(page.locator('[data-kind="control"]')).toHaveCount(3);
+  await expect(page.locator('[data-kind="control"]')).toHaveCount(7);
   await expect(page.locator('[data-kind="system"]')).toHaveCount(1);
   await expect(page.getByTestId("verified")).toContainText(
     `Ledger verified: ${clean.integrity.checked} entries`,

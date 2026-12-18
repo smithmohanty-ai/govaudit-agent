@@ -169,7 +169,7 @@ export default function App() {
             </h3>
             <ul className="space-y-1.5">
               {bundle.controls.map((c) => {
-                const bad = (c.counts.FAIL ?? 0) + (c.counts.MISSING ?? 0);
+                const bad = (c.counts.FAIL ?? 0) + (c.counts.MISSING ?? 0) + (c.counts.STALE ?? 0);
                 return (
                   <li
                     key={c.control_id}
