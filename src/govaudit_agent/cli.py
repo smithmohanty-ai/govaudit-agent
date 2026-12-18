@@ -173,7 +173,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     vf = sub.add_parser("verify", help="check the findings ledger's hash chain")
     vf.set_defaults(func=_cmd_verify)
+
+    k = sub.add_parser("console", help="local page to run tests, record a run, capture images")
+    k.add_argument("--port", type=int, default=8765)
+    k.add_argument("--no-open", action="store_true", help="do not open a browser")
+    k.set_defaults(func=_cmd_console)
     return p
+
+
+def _cmd_console(args) -> int:
+    from .console import main as console_main
+
+    return console_main(port=args.port, open_browser=not args.no_open)
 
 
 def main(argv: list[str] | None = None) -> int:
