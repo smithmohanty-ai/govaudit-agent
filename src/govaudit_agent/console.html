@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}} console</title>
+<style>
+  :root {
+    --accent: #4338ca; --accent-soft: #e0e7ff; --ink: #18181b; --muted: #71717a;
+    --line: #e4e4e7; --panel: #ffffff; --bg: #f6f6f7;
+    --ok: #15803d; --ok-soft: #dcfce7; --warn: #b45309; --warn-soft: #fef3c7;
+    --bad: #b91c1c; --bad-soft: #fee2e2; --idle: #52525b; --idle-soft: #f4f4f5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+         color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px;
+           background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: -0.01em; }
+  header h1 span { color: var(--muted); font-weight: 500; }
+  nav { display: flex; gap: 4px; margin-left: 12px; }
+  nav button { border: 0; background: none; padding: 7px 14px; border-radius: 8px; cursor: pointer;
+               font: inherit; color: var(--muted); font-weight: 600; }
+  nav button:hover { background: var(--idle-soft); color: var(--ink); }
+  nav button.active { background: var(--accent-soft); color: var(--accent); }
+  .meta { margin-left: auto; color: var(--muted); font-size: 12px; font-family: ui-monospace, monospace; }
+  main { padding: 20px 24px 40px; max-width: 1400px; margin: 0 auto; }
+  section[hidden] { display: none; }
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .bar .hint { color: var(--muted); }
+  button.primary, button.ghost { font: inherit; font-weight: 600; border-radius: 8px; padding: 8px 14px;
+                                 cursor: pointer; border: 1px solid var(--accent); }
+  button.primary { background: var(--accent); color: #fff; }
+  button.ghost { background: var(--panel); color: var(--accent); }
+  button:disabled { opacity: .55; cursor: progress; }
+  select { font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .tile .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .tile .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tile.ok .v { color: var(--ok); } .tile.bad .v { color: var(--bad); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; overflow: hidden; }
+  .card h2 { font-size: 13px; margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line);
+             background: #fafafa; display: flex; gap: 8px; align-items: center; }
+  .card h2 .count { margin-left: auto; color: var(--muted); font-weight: 500; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; background: #fafafa; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .chip.ok { background: var(--ok-soft); color: var(--ok); }
+  .chip.bad { background: var(--bad-soft); color: var(--bad); }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .chip.idle { background: var(--idle-soft); color: var(--idle); }
+  .chip.case { background: var(--accent-soft); color: var(--accent); }
+  details pre { margin: 6px 0 0; white-space: pre-wrap; color: var(--bad); }
+  .grid2 { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+  .steps { list-style: none; margin: 0; padding: 6px; }
+  .steps li { padding: 9px 10px; border-radius: 8px; cursor: pointer; display: grid;
+              grid-template-columns: 24px 1fr auto; gap: 8px; align-items: start; }
+  .steps li:hover { background: var(--idle-soft); }
+  .steps li.active { background: var(--accent-soft); }
+  .steps .n { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .steps .t { font-weight: 600; } .steps .c { color: var(--muted); font-size: 12px; font-family: ui-monospace, monospace; }
+  .term { background: #0b0f14; color: #d4d4d8; margin: 0; padding: 14px 16px; min-height: 320px; max-height: 560px;
+          overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .term .cmd { color: #5eead4; }
+  .files { padding: 10px 14px; color: var(--muted); font-size: 12px; }
+  .files code { color: var(--ink); }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .shot { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .shot a { display: block; background: #f4f4f5; aspect-ratio: 16 / 10; }
+  .shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .shot .cap { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .shot .cap b { font-size: 13px; } .shot .cap span { color: var(--muted); font-size: 12px; }
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+  .err { background: var(--bad-soft); color: var(--bad); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;
+         white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12.5px; }
+  .err[hidden] { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{NAME}} <span>console</span></h1>
+  <nav>
+    <button data-tab="tests" class="active" data-testid="tab-tests">Tests</button>
+    <button data-tab="record" data-testid="tab-record">Record</button>
+    <button data-tab="images" data-testid="tab-images">Images</button>
+  </nav>
+  <div class="meta" id="meta"></div>
+</header>
+<main>
+  <div class="err" id="err" hidden></div>
+
+  <section id="tests">
+    <div class="bar">
+      <button class="primary" id="run-tests" data-testid="run-tests">Run tests</button>
+      <button class="ghost" id="run-eval" data-testid="run-eval" hidden>Run eval</button>
+      <select id="test-history" aria-label="Earlier test runs"></select>
+      <span class="hint" id="tests-hint">Runs the pytest suite in this checkout. Results are kept under the console folder.</span>
+    </div>
+    <div class="tiles" id="test-tiles"></div>
+    <div id="eval-out"></div>
+    <div id="test-files"><div class="card"><div class="empty">No test run yet. Press <b>Run tests</b>.</div></div></div>
+  </section>
+
+  <section id="record" hidden>
+    <div class="bar">
+      <button class="primary" id="record-run" data-testid="record-run">Record a run</button>
+      <select id="rec-history" aria-label="Recordings"></select>
+      <button class="ghost" id="prev" aria-label="Previous step">&#9664; Prev</button>
+      <button class="ghost" id="play" data-testid="play">&#9654; Play</button>
+      <button class="ghost" id="next" aria-label="Next step">Next &#9654;</button>
+      <span class="hint">Runs the demo steps in a scratch folder and keeps every command, output and changed file.</span>
+    </div>
+    <div class="tiles" id="rec-tiles"></div>
+    <div class="grid2">
+      <div class="card"><h2>Steps <span class="count" id="rec-id"></span></h2><ul class="steps" id="steps">
+        <li class="empty">No recording yet. Press <b>Record a run</b>.</li></ul></div>
+      <div class="card"><h2 id="step-title">Output</h2><pre class="term" id="term"></pre>
+        <div class="files" id="files"></div></div>
+    </div>
+  </section>
+
+  <section id="images" hidden>
+    <div class="bar">
+      <button class="primary" id="capture" data-testid="capture">Capture screenshots</button>
+      <span class="hint" id="images-hint">Opens each tab in a headless browser and saves PNGs to <code>docs/img/</code> for the README.</span>
+    </div>
+    <div class="gallery" id="gallery"></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ms = (n) => n >= 1000 ? (n / 1000).toFixed(1) + " s" : Math.round(n) + " ms";
+const chip = (cls, text) => `<span class="chip ${cls}">${esc(text)}</span>`;
+const tile = (k, v, cls = "") => `<div class="tile ${cls}"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`;
+
+async function api(path, post = false) {
+  const res = await fetch(path, post ? { method: "POST", headers: { "X-Console": "1" } } : {});
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || res.statusText);
+  return body;
+}
+function showError(e) { $("err").textContent = e ? String(e.message || e) : ""; $("err").hidden = !e; }
+async function busy(btn, label, fn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = label; showError(null);
+  try { return await fn(); } catch (e) { showError(e); } finally { btn.disabled = false; btn.textContent = old; }
+}
+
+// tabs
+function openTab(name) {
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll("main section").forEach((s) => (s.hidden = s.id !== name));
+  history.replaceState(null, "", "#" + name);
+  if (name === "images") loadImages();
+}
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => openTab(b.dataset.tab)));
+
+// tests
+function renderTests(r) {
+  const ran = r.total - r.skipped;
+  const pct = ran ? Math.round((r.passed / ran) * 100) : 0;
+  const cases = new Set(r.cases.filter((c) => c.case).map((c) => c.case));
+  $("test-tiles").innerHTML =
+    tile("Passed", r.passed, "ok") + tile("Failed", r.failed, r.failed ? "bad" : "") +
+    tile("Skipped", r.skipped) + tile("Pass rate", pct + "%", r.failed ? "bad" : "ok") +
+    (cases.size ? tile("Eval cases covered", cases.size) : "") + tile("Wall time", ms(r.wall_ms));
+  const caseRows = {};
+  r.cases.filter((c) => c.case).forEach((c) => (caseRows[c.case] ||= []).push(c));
+  const caseCard = Object.keys(caseRows).length ? `<div class="card" data-testid="eval-cases"><h2>Eval cases
+    <span class="count">${Object.keys(caseRows).length} cases covered by tests</span></h2><div style="padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px">
+    ${Object.entries(caseRows).sort().map(([id, list]) => { const bad = list.some((c) => c.status === "failed");
+      return `<span class="chip ${bad ? "bad" : "ok"}" title="${esc(list.map((c) => c.name).join(", "))}">${esc(id)} ${bad ? "fail" : "pass"}${list.length > 1 ? " ×" + list.length : ""}</span>`; }).join("")}
+    </div></div>` : "";
+  const byFile = {};
+  r.cases.forEach((c) => (byFile[c.file] ||= []).push(c));
+  $("test-files").innerHTML = caseCard + Object.entries(byFile).map(([file, list]) => {
+    const failed = list.filter((c) => c.status === "failed").length;
+    const rows = list.map((c) => `<tr>
+      <td>${chip(c.status === "passed" ? "ok" : c.status === "failed" ? "bad" : "idle", c.status)}</td>
+      <td><code>${esc(c.name)}</code>${c.message ? `<details><summary>details</summary><pre>${esc(c.message)}</pre></details>` : ""}</td>
+      <td>${c.case ? chip("case", c.case) : ""}</td><td class="num">${ms(c.ms)}</td></tr>`).join("");
+    return `<div class="card"><h2><code>${esc(file)}</code> ${failed ? chip("bad", failed + " failed") : chip("ok", "all passed")}
+      <span class="count">${list.length} tests</span></h2><table><thead><tr><th style="width:90px">Status</th><th>Test</th>
+      <th style="width:90px">Case</th><th class="num" style="width:90px">Time</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }).join("");
+  $("tests-hint").textContent = `Run ${r.id} at ${r.at} on commit ${r.commit || "?"}.`;
+}
+async function loadTestHistory(selectId) {
+  const list = await api("/api/tests");
+  $("test-history").innerHTML = list.length
+    ? list.map((t) => `<option value="${esc(t.id)}">${esc(t.at)} · ${t.passed}/${t.total} passed</option>`).join("")
+    : `<option value="">No earlier runs</option>`;
+  if (selectId) $("test-history").value = selectId;
+  return list;
+}
+$("test-history").addEventListener("change", async (e) => { if (e.target.value) renderTests(await api("/api/tests/" + e.target.value)); });
+$("run-tests").addEventListener("click", () => busy($("run-tests"), "Running tests…", async () => {
+  const r = await api("/api/tests", true); renderTests(r); await loadTestHistory(r.id);
+}));
+$("run-eval").addEventListener("click", () => busy($("run-eval"), "Running eval…", async () => {
+  const r = await api("/api/eval", true);
+  const t = r.table;
+  const table = t.rows.length ? `<table><thead><tr>${t.columns.map((c, i) => `<th class="${i ? "num" : ""}">${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>${t.rows.map((row) => `<tr>${row.map((v, i) => `<td class="${i ? "num" : ""}">${i ? esc(v) : `<code>${esc(v)}</code>`}</td>`).join("")}</tr>`).join("")}</tbody></table>`
+    : `<pre class="term">${esc(r.step.output)}</pre>`;
+  $("eval-out").innerHTML = `<div class="card" data-testid="eval-table"><h2>${esc(r.step.title)} ${chip(r.step.ok ? "ok" : "bad", "exit " + r.step.exit_code)}
+    <span class="count"><code>${esc(r.step.command)}</code> · ${ms(r.step.ms)}</span></h2>${table}</div>`;
+}));
+
+// recordings
+let rec = null, cur = 0, timer = null;
+function stepChip(s) {
+  if (s.ok && s.exit_code !== 0) return chip("ok", "blocked, exit " + s.exit_code);
+  return chip(s.ok ? "ok" : "bad", "exit " + s.exit_code);
+}
+function renderRecording(r, at = 0) {
+  rec = r;
+  const okSteps = r.steps.filter((s) => s.ok).length;
+  $("rec-tiles").innerHTML = tile("Steps", r.steps.length) + tile("As designed", okSteps + "/" + r.steps.length, okSteps === r.steps.length ? "ok" : "bad") +
+    tile("Files touched", new Set(r.steps.flatMap((s) => s.files.map((f) => f.path))).size) + tile("Duration", ms(r.ms));
+  $("rec-id").textContent = `${r.id} · ${r.commit || ""}`;
+  $("steps").innerHTML = r.steps.map((s, i) => `<li data-i="${i}" data-testid="step-${i}"><span class="n">${i + 1}</span>
+    <span><div class="t">${esc(s.title)}</div><div class="c">${esc(s.command)}</div></span><span>${stepChip(s)}</span></li>`).join("");
+  document.querySelectorAll("#steps li").forEach((li) => li.addEventListener("click", () => { stop(); show(+li.dataset.i); }));
+  show(at);
+}
+function show(i) {
+  if (!rec) return;
+  cur = Math.max(0, Math.min(i, rec.steps.length - 1));
+  const s = rec.steps[cur];
+  document.querySelectorAll("#steps li").forEach((li) => li.classList.toggle("active", +li.dataset.i === cur));
+  $("step-title").innerHTML = `Step ${cur + 1}: ${esc(s.title)} <span class="count">${ms(s.ms)}</span>`;
+  $("term").innerHTML = `<span class="cmd">${s.command.startsWith("#") ? esc(s.command) : "$ " + esc(s.command)}</span>\n\n${esc(s.output)}`;
+  $("files").innerHTML = s.files.length
+    ? "Files: " + s.files.map((f) => `<code>${esc(f.path)}</code> ${esc(f.change)}`).join(" · ")
+    : "No files changed.";
+}
+function stop() { clearInterval(timer); timer = null; $("play").innerHTML = "&#9654; Play"; }
+$("prev").addEventListener("click", () => { stop(); show(cur - 1); });
+$("next").addEventListener("click", () => { stop(); show(cur + 1); });
+$("play").addEventListener("click", () => {
+  if (!rec) return;
+  if (timer) return stop();
+  if (cur >= rec.steps.length - 1) show(0);
+  $("play").innerHTML = "&#10074;&#10074; Pause";
+  timer = setInterval(() => (cur >= rec.steps.length - 1 ? stop() : show(cur + 1)), 1600);
+});
+async function loadRecHistory(selectId) {
+  const list = await api("/api/recordings");
+  $("rec-history").innerHTML = list.length
+    ? list.map((r) => `<option value="${esc(r.id)}">${esc(r.at)} · ${r.steps} steps${r.ok ? "" : " · check"}</option>`).join("")
+    : `<option value="">No recordings yet</option>`;
+  if (selectId) $("rec-history").value = selectId;
+  return list;
+}
+$("rec-history").addEventListener("change", async (e) => { stop(); if (e.target.value) renderRecording(await api("/api/recordings/" + e.target.value)); });
+$("record-run").addEventListener("click", () => busy($("record-run"), "Recording…", async () => {
+  stop(); const r = await api("/api/recordings", true); await loadRecHistory(r.id); renderRecording(r, info.highlight || 0);
+}));
+
+// images
+async function loadImages() {
+  const list = await api("/api/images");
+  $("gallery").innerHTML = list.length ? list.map((im) => `<div class="shot"><a href="/img/${encodeURIComponent(im.name)}" target="_blank">
+    <img src="/img/${encodeURIComponent(im.name)}?t=${encodeURIComponent(im.modified)}" alt="${esc(im.name)}" loading="lazy"></a>
+    <div class="cap"><b>${esc(im.name)}</b><span>${im.width}×${im.height} · ${(im.bytes / 1024).toFixed(0)} KB · ${esc(im.modified)} UTC</span>
+    <code>![${esc(im.name.replace(/\.png$/, ""))}](docs/img/${esc(im.name)})</code></div></div>`).join("")
+    : `<div class="card"><div class="empty">No images in docs/img yet.</div></div>`;
+}
+$("capture").addEventListener("click", () => busy($("capture"), "Capturing…", async () => {
+  const r = await api("/api/capture", true);
+  $("images-hint").textContent = r.output.trim().split("\n").slice(-1)[0] || "Captured.";
+  await loadImages();
+}));
+
+// start
+let info = {};
+(async () => {
+  try {
+    info = await api("/api/info");
+    $("meta").textContent = `${info.cli} · ${info.commit || "no commit"}`;
+    if (info.has_eval) { $("run-eval").hidden = false; $("run-eval").textContent = "Run eval: " + info.eval_title.toLowerCase(); }
+    const tests = await loadTestHistory();
+    if (tests.length) renderTests(await api("/api/tests/" + tests[0].id));
+    const recs = await loadRecHistory();
+    if (recs.length) renderRecording(await api("/api/recordings/" + recs[0].id), info.highlight || 0);
+  } catch (e) { showError(e); }
+  const tab = location.hash.slice(1);
+  if (["tests", "record", "images"].includes(tab)) openTab(tab);
+})();
+</script>
+</body>
+</html>
