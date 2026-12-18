@@ -37,6 +37,27 @@ uv run govaudit verify          # checks the findings ledger's hash chain
 
 `scripts/demo.sh` runs the same steps with a pause before each, then tampers with one finding to show `verify` catching it. `docs/demo-script.md` has the narration.
 
+## Test console
+
+A local page with three tabs, for checking the build and keeping evidence of a run:
+
+```sh
+uv run govaudit console                                    # opens http://127.0.0.1:8765/
+uv run --group shots python scripts/capture_screenshots.py   # refresh the PNGs below
+```
+
+| Tab     | What it does                                                                                                                                                  |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tests   | Runs the pytest suite and shows every case by file with status, time and failure detail. Tests named for an eval case (A3-01 and so on) roll up into an **Eval cases** strip, so coverage of the eval set is visible at a glance. Earlier runs stay selectable.                              |
+| Record  | Runs the demo steps, including the ledger tamper and the `verify` that catches it, in a scratch folder (the checkout is never touched) and keeps each step's command, output, exit code, timing and changed files. Step through a recording or play it back. |
+| Images  | Lists the PNGs in `docs/img` and recaptures the three tabs with a headless browser, so the screenshots here match the current build.                          |
+
+Results and recordings are kept in `.govaudit/console/`, which git ignores. The server listens on 127.0.0.1 only and runs a fixed set of commands; it takes no command text from the page. Screenshots use the installed Chrome, or Playwright's Chromium after `uv run --group shots playwright install chromium`.
+
+| Tests | Record |
+| ----- | ------ |
+| ![Tests tab](docs/img/console-tests.png) | ![Record tab](docs/img/console-record.png) |
+
 ## What the demo shows
 
 The system record (`examples/refund-agent/system.yaml`) describes an invented refund agent. Its approval policy gates `issue_refund`: a finance lead must approve the exact action, within 30 minutes, before it runs. The generator writes 25 seeded runs.
