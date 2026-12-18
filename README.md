@@ -160,7 +160,7 @@ Design decision: [DR-001 controls as code](docs/decisions/DR-001-controls-as-cod
 
 ## Results
 
-88 offline Python tests plus 5 browser tests of the web view. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early; phase 2 checks A3-03 to A3-06 and A3-17 again in the browser. Case-by-case map: [docs/evals.md](docs/evals.md).
+89 offline Python tests plus 5 browser tests of the web view. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early; phase 2 checks A3-03 to A3-06 and A3-17 again in the browser. Case-by-case map: [docs/evals.md](docs/evals.md).
 
 ```bash
 uv run pytest -q

@@ -14,6 +14,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,7 @@ from .ledger import FindingsLedger
 FORMAT = "govaudit-bundle/1"
 PERSON_KEYS = {"approver", "owner"}
 GAPS = ("FAIL", "MISSING", "STALE")
+PSEUDONYM = re.compile(r"person:[0-9a-f]{16}")
 
 
 # ---- keys ------------------------------------------------------------------------
@@ -200,7 +202,35 @@ def matches_ledger(payload: dict[str, Any], ledger: FindingsLedger) -> BundleChe
     ]
     if canonical_json(from_ledger) != canonical_json(redact(payload["findings"], None)):
         return BundleCheck(False, "bundle findings differ from the ledger")
+    # Names are masked above, so check the pseudonyms on their own: well formed, and one
+    # pseudonym per person in both directions.
+    pairs: list[tuple[str, str]] = []
+    for e, b in zip(
+        [e for e in ledger.entries(payload["assessment_id"]) if e["kind"] == "finding"],
+        payload["findings"],
+        strict=True,
+    ):
+        _name_pairs(e["body"], b, "", pairs)
+    forward: dict[str, str] = {}
+    backward: dict[str, str] = {}
+    for real, alias in pairs:
+        if not PSEUDONYM.fullmatch(alias):
+            return BundleCheck(False, f"malformed pseudonym {alias[:24]!r}")
+        if forward.setdefault(real, alias) != alias or backward.setdefault(alias, real) != real:
+            return BundleCheck(False, "pseudonyms are not one per person")
     return BundleCheck(True, "bundle matches the ledger", assessment_id=payload["assessment_id"])
+
+
+def _name_pairs(real: Any, alias: Any, parent: str, out: list[tuple[str, str]]) -> None:
+    if isinstance(real, dict) and isinstance(alias, dict):
+        for k, v in real.items():
+            if k == "name" and parent in PERSON_KEYS and isinstance(v, str):
+                out.append((v, str(alias.get(k, ""))))
+            elif k in alias:
+                _name_pairs(v, alias[k], k, out)
+    elif isinstance(real, list) and isinstance(alias, list):
+        for r, a in zip(real, alias, strict=False):
+            _name_pairs(r, a, parent, out)
 
 
 def write_bundle(bundle: dict[str, Any], out: Path) -> None:

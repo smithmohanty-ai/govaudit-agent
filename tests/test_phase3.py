@@ -343,3 +343,24 @@ def test_rel01_ignores_a_report_dated_after_as_of_and_compares_times(
     r = _result(assess(system, controls, store, AS_OF), "REL-01")
     assert r.status == e.PASS
     assert r.findings[0].evidence["report"]["run_at"] == "2026-12-19T23:00:00-05:00"
+
+
+def test_ledger_tie_checks_pseudonyms_too(assessed_ws):
+    key = Ed25519PrivateKey.generate()
+    signed = _signed(assessed_ws, key)
+
+    def first_approver(f):
+        for a in f.get("evidence", {}).get("approvals_considered", []):
+            return a["approver"]
+        return None
+
+    payload = json.loads(json.dumps(signed["payload"]))
+    target = next(a for a in map(first_approver, payload["findings"]) if a)
+    target["name"] = "Lena Brandt"
+    with FindingsLedger(assessed_ws) as ledger:
+        assert bundle.matches_ledger(payload, ledger).reason.startswith("malformed pseudonym")
+    payload = json.loads(json.dumps(signed["payload"]))
+    target = next(a for a in map(first_approver, payload["findings"]) if a)
+    target["name"] = "person:" + "0" * 16
+    with FindingsLedger(assessed_ws) as ledger:
+        assert bundle.matches_ledger(payload, ledger).reason == "pseudonyms are not one per person"
