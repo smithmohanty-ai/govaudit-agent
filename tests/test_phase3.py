@@ -208,7 +208,7 @@ def assessed_ws(system, controls, make_store, tmp_path):
 
 def _signed(ws, key):
     with FindingsLedger(ws) as ledger:
-        return bundle.sign(bundle.build_payload(ledger), key)
+        return bundle.sign(bundle.build_payload(ledger, bundle.pseudonym_secret(key)), key)
 
 
 def test_bundle_signs_verifies_and_has_no_personal_names(assessed_ws):
@@ -294,3 +294,52 @@ def test_generated_files_written(tmp_path):
         "spans.json",
     ]
     assert Path(paths["evals"]).exists()
+
+
+def test_pseudonyms_are_keyed_not_a_plain_hash(assessed_ws):
+    import hashlib
+
+    key = Ed25519PrivateKey.generate()
+    text = json.dumps(_signed(assessed_ws, key))
+    assert "person:" in text
+    plain = hashlib.sha256(b"Lena Brandt").hexdigest()
+    assert plain[:12] not in text and plain[:16] not in text
+    other = json.dumps(_signed(assessed_ws, Ed25519PrivateKey.generate()))
+    assert other != text  # another issuer, other pseudonyms
+
+
+def test_rel01_ignores_a_report_dated_after_as_of_and_compares_times(
+    system, controls, make_store, tmp_path
+):
+    store, _, src = make_store(seed=7)
+    future = tmp_path / "future.json"
+    future.write_text(
+        json.dumps(
+            {
+                "suite": "refund-triage-evals",
+                "version": "3",
+                "run_at": "2027-06-01T00:00:00+00:00",
+                "cases": 40,
+                "passed": 10,
+            }
+        )
+    )
+    store.ingest_evals(future)
+    offset = tmp_path / "offset.json"
+    # 2026-12-19T23:00-05:00 is 2026-12-20T04:00Z: newer than the generated report,
+    # though it sorts earlier as text.
+    offset.write_text(
+        json.dumps(
+            {
+                "suite": "refund-triage-evals",
+                "version": "3",
+                "run_at": "2026-12-19T23:00:00-05:00",
+                "cases": 40,
+                "passed": 40,
+            }
+        )
+    )
+    store.ingest_evals(offset)
+    r = _result(assess(system, controls, store, AS_OF), "REL-01")
+    assert r.status == e.PASS
+    assert r.findings[0].evidence["report"]["run_at"] == "2026-12-19T23:00:00-05:00"

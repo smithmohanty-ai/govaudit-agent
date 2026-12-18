@@ -126,7 +126,7 @@ uv run govaudit assess --as-of 2027-02-01T00:00:00Z --exceptions examples/refund
 
 - **NOT_APPLICABLE**: controls outside the system's risk tier are not run (a low-tier record skips GOV-02, HITL-01, REL-01 and SEC-02).
 - **Exceptions** (`exceptions.yaml`): control, subject, reason, approving role, expiry with a time zone. A matching gap becomes EXCEPTED until expiry, with the original status kept in the evidence; after expiry it is a gap again.
-- **Signed bundle**: one assessment's results and findings, Ed25519-signed, approver and owner names replaced by digests, every ledger entry hash included. Editing one status breaks the signature; `--with-ledger` also checks the bundle against a ledger that still verifies. `bundle` refuses to sign a ledger that fails `verify`.
+- **Signed bundle**: one assessment's results and findings, Ed25519-signed, approver and owner names replaced by keyed pseudonyms, every ledger entry hash included. Editing one status breaks the signature; `--with-ledger` also checks the bundle against a ledger that still verifies. `bundle` refuses to sign a ledger that fails `verify`.
 - **Control impact on pull requests**: `.github/workflows/control-impact.yml` assesses the same seeded evidence with the base branch's controls and the branch's controls and writes `govaudit diff` to the job summary. Read-only, no secrets, posts nothing.
 - **Scale**: 2,800 runs and 10,375 spans ingest in 0.08 s and assess against all seven controls in 0.10 s on a laptop (test: under 10 s).
 
@@ -160,7 +160,7 @@ Design decision: [DR-001 controls as code](docs/decisions/DR-001-controls-as-cod
 
 ## Results
 
-86 offline Python tests plus 5 browser tests of the web view. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early; phase 2 checks A3-03 to A3-06 and A3-17 again in the browser. Case-by-case map: [docs/evals.md](docs/evals.md).
+88 offline Python tests plus 5 browser tests of the web view. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early; phase 2 checks A3-03 to A3-06 and A3-17 again in the browser. Case-by-case map: [docs/evals.md](docs/evals.md).
 
 ```bash
 uv run pytest -q

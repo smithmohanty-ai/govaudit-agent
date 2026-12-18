@@ -186,13 +186,16 @@ def _cmd_bundle(args: argparse.Namespace) -> int:
         if not v.ok:
             print(f"Refusing to bundle: ledger fails verify at entry {v.first_bad_seq}: {v.reason}")
             return 1
-        payload = bundle.build_payload(ledger, args.assessment)
-    signed = bundle.sign(payload, bundle.load_private(Path(args.key)))
+        key = bundle.load_private(Path(args.key))
+        payload = bundle.build_payload(ledger, bundle.pseudonym_secret(key), args.assessment)
+    signed = bundle.sign(payload, key)
     out = Path(args.out) if args.out else ws / f"bundle-{payload['assessment_id']}.json"
     bundle.write_bundle(signed, out)
     print(f"Signed bundle {out}")
     print(f"   assessment {payload['assessment_id']} · {len(payload['findings'])} findings")
-    print(f"   key id {signed['signature']['key_id']} · personal names replaced by digests")
+    print(
+        f"   key id {signed['signature']['key_id']} · personal names replaced by keyed pseudonyms"
+    )
     return 0
 
 

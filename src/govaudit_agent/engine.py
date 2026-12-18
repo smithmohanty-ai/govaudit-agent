@@ -400,7 +400,15 @@ def rule_eval_evidence(
     }
     if not reports:
         return [Finding(lc.control.id, MISSING, system.record.id, "no eval report", evidence)]
-    match = [r for r in reports if r["suite"] == pinned.suite and r["version"] == pinned.version]
+    # Compare times as times, not strings, and ignore a report dated after the
+    # assessment: it cannot be evidence for that moment.
+    match = [
+        r
+        for r in reports
+        if r["suite"] == pinned.suite
+        and r["version"] == pinned.version
+        and _parse_iso(r["run_at"]) <= as_of
+    ]
     if not match:
         evidence["reports_seen"] = [{"suite": r["suite"], "version": r["version"]} for r in reports]
         return [
@@ -412,7 +420,7 @@ def rule_eval_evidence(
                 evidence,
             )
         ]
-    latest = match[0]  # newest first
+    latest = max(match, key=lambda r: _parse_iso(r["run_at"]))
     rate = latest["passed"] / latest["cases"] if latest["cases"] else 0.0
     age = as_of - _parse_iso(latest["run_at"])
     evidence |= {

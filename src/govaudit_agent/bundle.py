@@ -10,6 +10,8 @@ that nothing in it changed since.
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import json
 import os
 from dataclasses import dataclass
@@ -75,30 +77,41 @@ def key_id(pub: Ed25519PublicKey) -> str:
 # ---- redaction -------------------------------------------------------------------
 
 
-def _person(name: str) -> str:
-    return "person:" + sha256_hex(name)[:12]
+def pseudonym_secret(key: Ed25519PrivateKey) -> bytes:
+    """A secret derived from the issuer's private key, so pseudonyms cannot be reversed
+    by hashing a list of likely names. Only the issuer can map one back to a person."""
+    raw = key.private_bytes(
+        serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()
+    )
+    return hashlib.sha256(b"govaudit-pseudonym/1" + raw).digest()
 
 
-def redact(value: Any, parent: str = "") -> Any:
-    """Replace personal names under approver and owner with a stable digest. Roles stay,
-    because a control checks roles, not people."""
+def redact(value: Any, secret: bytes | None, parent: str = "") -> Any:
+    """Replace personal names under approver and owner with a keyed pseudonym (HMAC), or
+    with "*" when no secret is given. Roles stay, because a control checks roles."""
     if isinstance(value, dict):
         out = {}
         for k, v in value.items():
             if k == "name" and parent in PERSON_KEYS and isinstance(v, str):
-                out[k] = _person(v)
+                if secret is None:
+                    out[k] = "*"
+                else:
+                    mac = hmac.new(secret, v.encode("utf-8"), hashlib.sha256).hexdigest()
+                    out[k] = "person:" + mac[:16]
             else:
-                out[k] = redact(v, k)
+                out[k] = redact(v, secret, k)
         return out
     if isinstance(value, list):
-        return [redact(v, parent) for v in value]
+        return [redact(v, secret, parent) for v in value]
     return value
 
 
 # ---- build, sign, verify ---------------------------------------------------------
 
 
-def build_payload(ledger: FindingsLedger, assessment_id: str | None = None) -> dict[str, Any]:
+def build_payload(
+    ledger: FindingsLedger, secret: bytes, assessment_id: str | None = None
+) -> dict[str, Any]:
     aid = assessment_id or ledger.latest_assessment_id()
     if aid is None:
         raise ValueError("no completed assessment in the ledger; run assess first")
@@ -117,7 +130,7 @@ def build_payload(ledger: FindingsLedger, assessment_id: str | None = None) -> d
         "exceptions": started["body"].get("exceptions", []),
         "results": completed["body"]["results"],
         "findings_hash": completed["body"]["findings_hash"],
-        "findings": [{"seq": f["seq"], **redact(f["body"])} for f in findings],
+        "findings": [{"seq": f["seq"], **redact(f["body"], secret)} for f in findings],
         "ledger": {
             "first_seq": started["seq"],
             "head_seq": completed["seq"],
@@ -178,12 +191,14 @@ def matches_ledger(payload: dict[str, Any], ledger: FindingsLedger) -> BundleChe
     entries = {str(e["seq"]): e["hash"] for e in ledger.entries(payload["assessment_id"])}
     if entries != payload["ledger"]["entry_hashes"]:
         return BundleCheck(False, "bundle entry hashes differ from the ledger")
-    redacted = [
-        {"seq": e["seq"], **redact(e["body"])}
+    # The verifier does not hold the pseudonym secret, so names are masked on both sides
+    # and everything else must match exactly.
+    from_ledger = [
+        {"seq": e["seq"], **redact(e["body"], None)}
         for e in ledger.entries(payload["assessment_id"])
         if e["kind"] == "finding"
     ]
-    if canonical_json(redacted) != canonical_json(payload["findings"]):
+    if canonical_json(from_ledger) != canonical_json(redact(payload["findings"], None)):
         return BundleCheck(False, "bundle findings differ from the ledger")
     return BundleCheck(True, "bundle matches the ledger", assessment_id=payload["assessment_id"])
 

@@ -9,7 +9,7 @@ Phase 1 hashes the findings ledger but does not sign it: anyone who can rewrite 
 
 ## Decision
 
-1. **Signed bundle.** `govaudit bundle` writes one assessment's results and findings, signed with Ed25519. Personal names under `approver` and `owner` are replaced by a SHA-256 digest; roles stay, because controls check roles. The bundle carries every ledger entry hash for the assessment and the head hash. `verify-bundle --trusted-key` checks the signature offline; `--with-ledger` also ties the bundle back to a ledger that still verifies.
+1. **Signed bundle.** `govaudit bundle` writes one assessment's results and findings, signed with Ed25519. Personal names under `approver` and `owner` are replaced by an HMAC pseudonym keyed by a secret derived from the signing key, so a list of likely names cannot reverse them; roles stay, because controls check roles. The bundle carries every ledger entry hash for the assessment and the head hash. `verify-bundle --trusted-key` checks the signature offline; `--with-ledger` also ties the bundle back to a ledger that still verifies.
 2. **Refuse to sign a broken ledger.** `bundle` runs `verify` first and stops on any break.
 3. **Exceptions with expiry.** An exception names a control, a subject (a run, the system, or `*`), a reason, the approving role and an expiry with a time zone. Until it expires it turns a matching gap into EXCEPTED; the finding keeps its original status and the exception in its evidence. After expiry the gap is back, with the expired exception noted. One exception never clears a whole control unless it matches every gap.
 4. **STALE.** Evidence with an age limit (REL-01: the pinned eval suite, 30 days) is judged against `--as-of`. Old evidence is STALE, which counts as a gap.
