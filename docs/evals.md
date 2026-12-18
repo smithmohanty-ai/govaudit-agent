@@ -16,3 +16,14 @@ Case ids come from the project's eval set. Phase 1 covers every phase 1 critical
 | A3-18                                                        | Tamper: delete middle entry, cut tail                                                                   | P2    | `test_ledger_report.py::test_a3_18_*`                                     | Pass (early)                                                                       |
 | A3-21                                                        | Point-in-time reproduction                                                                              | P3    | `test_ledger_report.py::test_findings_hash_is_reproducible`               | Partial: same evidence gives the same findings hash; `--as-of` filtering not built |
 | A3-08 to A3-10, A3-12 to A3-16, A3-19, A3-20, A3-22 to A3-27 | Allowlist, injection evidence, PII, staleness, exceptions, signing, bundle, PR comment, OSCAL, perf, UI | P2/P3 | none                                                                      | Not started                                                                        |
+
+## Phase 2: evidence graph view
+
+The web view reads the same ledger entries as the CLI report, so these re-check phase 1 cases through the page.
+
+| Case | What the page must show | Test | Status |
+| --- | --- | --- | --- |
+| A3-03 | One click on the unapproved payment lights its chain and shows "no approval recorded" | `ui/e2e/evidence.spec.ts` "A3-03", `tests/test_api.py::test_a3_03_unapproved_payment_has_no_approval_in_its_chain` | Pass |
+| A3-04 to A3-06 | Gap reasons match the CLI report word for word | `tests/test_api.py::test_a3_04_to_a3_06_reasons_match_the_cli_report_word_for_word`, `ui/e2e/evidence.spec.ts` "A3-04 to A3-06" | Pass |
+| A3-17 | After one entry is edited, the banner names that entry number | `tests/test_api.py::test_a3_17_tampered_entry_number_reaches_the_bundle`, `ui/e2e/evidence.spec.ts` "A3-17" | Pass |
+| A3-26 | Demo checklist for the 3 built controls | `docs/demo-script.md` phase 2 section | Ready to record |

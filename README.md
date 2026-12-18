@@ -37,6 +37,22 @@ uv run govaudit verify          # checks the findings ledger's hash chain
 
 `scripts/demo.sh` runs the same steps with a pause before each, then tampers with one finding to show `verify` catching it. `docs/demo-script.md` has the narration.
 
+## Evidence graph (web view)
+
+A read-only page over the findings ledger and the evidence store. The left side is the gap report: each control with its status, then every failing finding with the reason the ledger recorded. The right side is the evidence graph: system record, controls, every run, each gated tool span and the approvals it was checked against. Click a gap, a run or a tool span to light its chain; a missing approval shows as a red dashed edge to "no approval recorded". If `govaudit verify` would fail, a red banner names the broken entry and the graph marks it.
+
+```bash
+cd ui && pnpm install && pnpm build && cd ..   # once
+uv run govaudit serve                          # http://127.0.0.1:8770/
+```
+
+Without the server, `pnpm -C ui preview` opens recorded samples from a seeded run (`?sample=tampered` shows the banner). `uv run python scripts/build_ui_samples.py` rebuilds them, and `uv run govaudit export-ui --out bundle.json` writes the same data for any workspace.
+
+The API answers GET only, binds 127.0.0.1, refuses other Host headers, other origins and cross-site fetches, and never writes to the ledger.
+
+![Evidence chain for the unapproved payment](docs/img/evidence-chain-a3-03.png)
+![Tamper banner after one finding is edited in the database](docs/img/evidence-tamper.png)
+
 ## Test console
 
 A local page with three tabs, for checking the build and keeping evidence of a run:
@@ -117,11 +133,12 @@ Design decision: [DR-001 controls as code](docs/decisions/DR-001-controls-as-cod
 
 ## Results
 
-45 tests, offline. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early. Case-by-case map: [docs/evals.md](docs/evals.md).
+Offline Python tests plus 5 browser tests of the web view. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early; phase 2 checks A3-03 to A3-06 and A3-17 again in the browser. Case-by-case map: [docs/evals.md](docs/evals.md).
 
 ```bash
 uv run pytest -q
 uv run ruff check . && uv run ruff format --check .
+pnpm -C ui build && pnpm -C ui test:e2e
 ```
 
 ## Failure modes and limits
@@ -136,8 +153,8 @@ uv run ruff check . && uv run ruff format --check .
 
 | Phase | Adds                                                                                                                        |
 | ----- | --------------------------------------------------------------------------------------------------------------------------- |
-| 2     | Evidence graph view (trace to control to finding), tool allowlist and injection controls, freshness and STALE status        |
-| 3     | Ten controls, exceptions with expiry, Ed25519-signed audit bundle with offline verify, PR comment on control impact, v0.1.0 |
+| 2     | Done: evidence graph view (trace to control to finding), gap report, tamper banner                                          |
+| 3     | Ten controls (eval evidence, tool allowlist, injection, freshness and STALE), exceptions with expiry, Ed25519-signed audit bundle with offline verify, PR comment on control impact, v0.1.0 |
 
 ## License
 
