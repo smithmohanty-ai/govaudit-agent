@@ -184,7 +184,7 @@ function renderTests(r) {
       <td>${chip(c.status === "passed" ? "ok" : c.status === "failed" ? "bad" : "idle", c.status)}</td>
       <td><code>${esc(c.name)}</code>${c.message ? `<details><summary>details</summary><pre>${esc(c.message)}</pre></details>` : ""}</td>
       <td>${c.case ? chip("case", c.case) : ""}</td><td class="num">${ms(c.ms)}</td></tr>`).join("");
-    return `<div class="card"><h2><code>${esc(file)}</code> ${failed ? chip("bad", failed + " failed") : chip("ok", "all passed")}
+    return `<div class="card"><h2><code>${esc(file)}</code> ${failed ? chip("bad", failed + " failed") : list.some((c) => c.status === "skipped") ? chip("idle", list.filter((c) => c.status === "skipped").length + " skipped") : chip("ok", "all passed")}
       <span class="count">${list.length} tests</span></h2><table><thead><tr><th style="width:90px">Status</th><th>Test</th>
       <th style="width:90px">Case</th><th class="num" style="width:90px">Time</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }).join("");

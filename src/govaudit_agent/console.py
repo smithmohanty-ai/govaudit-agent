@@ -448,7 +448,8 @@ def parse_junit(xml_text: str) -> dict:
                 case = "-".join(m.groups()).upper()
         cases.append(
             {
-                "file": classname.replace(".", "/") + ".py" if classname else "",
+                # a module skipped as a whole has no classname; its name is the module
+                "file": (classname or name).replace(".", "/") + ".py",
                 "name": name,
                 "status": status,
                 "ms": round(float(tc.get("time") or 0) * 1000, 1),

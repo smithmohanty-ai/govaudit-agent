@@ -93,3 +93,9 @@ def test_post_needs_console_header_and_local_host(server):
     assert _req(server + "/api/recordings", "POST", host)[0] == 403
     assert _req(server + "/api/info", headers={"Host": "evil.example"})[0] == 403
     assert _req(server + "/api/nope", "POST", {"X-Console": "1"})[0] == 404
+
+
+def test_parse_junit_names_a_module_skipped_as_a_whole():
+    case = '<testcase classname="" name="tests.browser.test_x"><skipped/></testcase>'
+    xml = f"<testsuite>{case}</testsuite>"
+    assert parse_junit(xml)["cases"][0]["file"] == "tests/browser/test_x.py"
