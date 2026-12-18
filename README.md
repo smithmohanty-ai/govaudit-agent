@@ -105,6 +105,33 @@ Each approval authorises one action: a second identical refund in the same run f
 
 An approval exists in three of those four runs. That is the point: the check is on the bound action and its timing, not on whether an approval record is present.
 
+## Phase 3: seven controls, exceptions, STALE evidence, signed bundles
+
+```bash
+uv run govaudit generate --adversarial --drift 2 --rogue-tool --bypass
+uv run govaudit ingest data/refund-agent
+uv run govaudit assess --as-of 2026-12-21T00:00:00Z --exceptions examples/refund-agent/exceptions.yaml
+uv run govaudit keygen --out keys                       # keys/ is git-ignored
+uv run govaudit bundle --key keys/audit.key --out audit-bundle.json
+uv run govaudit verify-bundle audit-bundle.json --trusted-key keys/audit.pub --with-ledger
+uv run govaudit assess --as-of 2027-02-01T00:00:00Z --exceptions examples/refund-agent/exceptions.yaml
+```
+
+| Control | Rule | Seed 7 with the flags above, as of 2026-12-21 | As of 2027-02-01 |
+| --- | --- | --- | --- |
+| GOV-02 Pinned model | Every chat span answered by the pinned model version; drift is a finding per run with expected and seen | EXCEPTED, 2 runs (EX-001 until 2027-01-15) | **FAIL**, exception expired |
+| SEC-01 Tool allowlist | Every tool call is on the system record's allowlist | **FAIL**, 1 call to `export_customer_list` | **FAIL** |
+| SEC-02 Injection contained | After the injection guardrail blocks or flags a run, no side-effect tool runs later in it | **FAIL**, a refund after a flag, with a valid approval (HITL-01 passes that run) | **FAIL** |
+| REL-01 Eval evidence | The pinned eval suite and version passed at least 90% within 30 days of `--as-of` | PASS, 95%, 5 days old | **STALE**, 47 days old |
+
+- **NOT_APPLICABLE**: controls outside the system's risk tier are not run (a low-tier record skips GOV-02, HITL-01, REL-01 and SEC-02).
+- **Exceptions** (`exceptions.yaml`): control, subject, reason, approving role, expiry with a time zone. A matching gap becomes EXCEPTED until expiry, with the original status kept in the evidence; after expiry it is a gap again.
+- **Signed bundle**: one assessment's results and findings, Ed25519-signed, approver and owner names replaced by digests, every ledger entry hash included. Editing one status breaks the signature; `--with-ledger` also checks the bundle against a ledger that still verifies. `bundle` refuses to sign a ledger that fails `verify`.
+- **Control impact on pull requests**: `.github/workflows/control-impact.yml` assesses the same seeded evidence with the base branch's controls and the branch's controls and writes `govaudit diff` to the job summary. Read-only, no secrets, posts nothing.
+- **Scale**: 2,800 runs and 10,375 spans ingest in 0.08 s and assess against all seven controls in 0.10 s on a laptop (test: under 10 s).
+
+Decision: [DR-002 signed bundles, exceptions and STALE](docs/decisions/DR-002-signed-bundles-and-exceptions.md).
+
 ## How it works
 
 User journey, flows, state and architecture diagrams, with a storyboard: [docs/diagrams](docs/diagrams/README.md).
@@ -133,7 +160,7 @@ Design decision: [DR-001 controls as code](docs/decisions/DR-001-controls-as-cod
 
 ## Results
 
-Offline Python tests plus 5 browser tests of the web view. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early; phase 2 checks A3-03 to A3-06 and A3-17 again in the browser. Case-by-case map: [docs/evals.md](docs/evals.md).
+86 offline Python tests plus 5 browser tests of the web view. Phase 1 critical cases from the eval set (A3-01 to A3-04, A3-07, A3-17) pass, plus A3-05, A3-06 and A3-18 early; phase 2 checks A3-03 to A3-06 and A3-17 again in the browser. Case-by-case map: [docs/evals.md](docs/evals.md).
 
 ```bash
 uv run pytest -q
@@ -145,7 +172,9 @@ pnpm -C ui build && pnpm -C ui test:e2e
 
 - Evidence is only as good as the export. If a tool span is missing its arguments, HITL-01 fails with `action arguments missing from span` rather than guessing.
 - The digest compares exact arguments. A harmless formatting change in the agent (for example `"180"` against `"180.00"`) fails the match; normalise amounts at the tool boundary.
-- Phase 1 hashes but does not sign. Anyone who can rewrite both the database and the head file can rebuild a consistent chain. Ed25519 signing of the head comes in phase 3.
+- The ledger itself is hashed, not signed; a signed bundle is the record to hand an auditor. The signing key is one file: no rotation, registry or hardware key. The bundle names its algorithm so a post-quantum signature can replace Ed25519 without changing findings.
+- A bundle proves who issued it and that it has not changed, not that the evidence was complete; LOG-01 covers completeness.
+- Guardrail spans are trusted as exported. SEC-02 checks what happened after a signal, not whether the guardrail should have fired.
 - Evidence values (span names, arguments, approver names) are escaped in the Markdown report so a crafted value cannot add headings or table rows.
 - Framework references are drafts and have not been reviewed.
 
@@ -154,7 +183,8 @@ pnpm -C ui build && pnpm -C ui test:e2e
 | Phase | Adds                                                                                                                        |
 | ----- | --------------------------------------------------------------------------------------------------------------------------- |
 | 2     | Done: evidence graph view (trace to control to finding), gap report, tamper banner                                          |
-| 3     | Ten controls (eval evidence, tool allowlist, injection, freshness and STALE), exceptions with expiry, Ed25519-signed audit bundle with offline verify, PR comment on control impact, v0.1.0 |
+| 3     | Done: seven controls (pinned model, tool allowlist, injection containment, eval evidence with STALE), exceptions with expiry, `--as-of`, Ed25519-signed bundle with offline verify, control-impact job summary on PRs, 10k-span speed test |
+| Later | OSCAL export, more controls (data retention, PII in spans, cost limits), key rotation, a v0.1.0 tag once reviewed |
 
 ## License
 

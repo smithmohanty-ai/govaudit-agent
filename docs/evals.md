@@ -27,3 +27,18 @@ The web view reads the same ledger entries as the CLI report, so these re-check 
 | A3-04 to A3-06 | Gap reasons match the CLI report word for word | `tests/test_api.py::test_a3_04_to_a3_06_reasons_match_the_cli_report_word_for_word`, `ui/e2e/evidence.spec.ts` "A3-04 to A3-06" | Pass |
 | A3-17 | After one entry is edited, the banner names that entry number | `tests/test_api.py::test_a3_17_tampered_entry_number_reaches_the_bundle`, `ui/e2e/evidence.spec.ts` "A3-17" | Pass |
 | A3-26 | Demo checklist for the 3 built controls | `docs/demo-script.md` phase 2 section | Ready to record |
+
+## Phase 3
+
+| Case | Check | Test |
+| --- | --- | --- |
+| GOV-02 pinned model | drift is a finding per run with expected and seen version; default data unchanged | `test_gov02_*`, `test_default_dataset_is_unchanged_by_phase3_options` |
+| SEC-01 allowlist | a call to an unlisted tool fails with its span | `test_sec01_unlisted_tool_fails_with_the_span` |
+| SEC-02 injection | blocked run contained; refund after a flag fails even though HITL-01 passes it | `test_sec02_*` |
+| REL-01 eval evidence | PASS when recent; STALE when old; MISSING, wrong version and low pass rate fail | `test_rel01_*` |
+| NOT_APPLICABLE | controls outside the risk tier are not run | `test_controls_out_of_tier_are_not_applicable` |
+| Exceptions | held until expiry, then a gap again; only matching control and subject; time zone required | `test_exception_*` |
+| `--as-of` | assessment time drives STALE and expiry; a time without a zone is refused | `test_rel01_old_eval_is_stale_not_pass`, `test_as_of_without_zone_is_refused` |
+| Signed bundle | verifies; no personal names; edit, wrong key and ledger mismatch caught | `test_bundle_*`, `test_cli_keygen_bundle_verify_and_diff` |
+| Control impact | a control that got worse is flagged | `test_diff_flags_a_control_that_got_worse` |
+| Scale | 10,375 spans assessed in under 10 s (0.10 s measured) | `test_ten_thousand_spans_assess_in_seconds` |
