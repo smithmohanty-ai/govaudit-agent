@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE: control status over time</title>
+<style>
+  :root { --accent: #0f766e; --ink: #18181b; --muted: #71717a; --line: #e4e4e7; --bg: #fafafa; }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg); margin: 0 auto; padding: 32px; max-width: 1100px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .tag { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 99px; }
+  .question { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 12px 16px; margin: 16px 0 24px; border-radius: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; }
+  table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  .chip { display: inline-block; padding: 1px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+  .PASS { background: #d1fae5; color: #065f46; } .FAIL { background: #fee2e2; color: #991b1b; }
+  .STALE, .MISSING { background: #fef3c7; color: #92400e; } .EXCEPTED { background: #e0f2fe; color: #075985; }
+  .changed { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; padding: 6px 12px; border-radius: 6px; cursor: pointer; margin: 0 6px 6px 0; }
+  button:hover { border-color: var(--accent); }
+  .tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .why { font-size: 13px; color: var(--muted); }
+  ol { padding-left: 20px; } li.done button { opacity: .45; } li.next button { border-color: var(--accent); }
+  .facts { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<span class="tag">Prototype, throwaway</span>
+<h1>How a control's status moves as time passes</h1>
+<div class="question">
+  <strong>Question.</strong> A finding can be PASS, FAIL, STALE (evidence too old) or EXCEPTED (a known gap accepted
+  until a date). The same evidence gives different answers depending on the day you assess it.
+  <em>Should an exception be able to hold a STALE gap as well as a FAIL? What happens on the exact expiry day? And
+  does one exception on one run hide the rest of the control?</em> Move the day forward and watch.
+</div>
+
+<script>
+/* ---- the logic: pure functions, liftable into engine.py ---------------------- */
+const EVAL_LIMIT_DAYS = 30, MIN_PASS = 0.9;
+function initial() {
+  return { day: 0, evalRunDay: -5, evalPassRate: 0.95, driftRuns: 0, unlistedToolRuns: 0,
+           exception: null, exceptionCoversStale: true };
+}
+function findings(s) {
+  const out = [];
+  // Pinned model (GOV-02): one finding per drifted run
+  if (s.driftRuns === 0) out.push({ control: "Pinned model", subject: "all runs", status: "PASS", why: "every call on the pinned version" });
+  for (let i = 1; i <= s.driftRuns; i++) out.push({ control: "Pinned model", subject: `run ${i}`, status: "FAIL", why: "answered by a newer model version" });
+  // Tool allowlist (SEC-01)
+  if (s.unlistedToolRuns === 0) out.push({ control: "Tool allowlist", subject: "all runs", status: "PASS", why: "only allowed tools" });
+  for (let i = 1; i <= s.unlistedToolRuns; i++) out.push({ control: "Tool allowlist", subject: `run ${10 + i}`, status: "FAIL", why: "called a tool not on the list" });
+  // Eval evidence (REL-01)
+  const age = s.day - s.evalRunDay;
+  if (s.evalPassRate < MIN_PASS) out.push({ control: "Eval evidence", subject: "system", status: "FAIL", why: `pass rate ${Math.round(s.evalPassRate*100)}% under 90%` });
+  else if (age > EVAL_LIMIT_DAYS) out.push({ control: "Eval evidence", subject: "system", status: "STALE", why: `eval is ${age} days old, limit ${EVAL_LIMIT_DAYS}` });
+  else out.push({ control: "Eval evidence", subject: "system", status: "PASS", why: `eval ${age} days old` });
+  return out.map(f => applyException(f, s));
+}
+function applyException(f, s) {
+  const ex = s.exception;
+  if (!ex || ex.control !== f.control) return f;
+  const gap = f.status === "FAIL" || (f.status === "STALE" && s.exceptionCoversStale);
+  if (!gap) return f;
+  if (ex.subject !== "*" && ex.subject !== f.subject) return f;
+  if (s.day < ex.expiresDay) return { ...f, status: "EXCEPTED", why: `${f.why}; held by exception until day ${ex.expiresDay} (was ${f.status})` };
+  return { ...f, why: `${f.why}; exception expired on day ${ex.expiresDay}` };
+}
+function rollup(fs, control) {
+  const st = fs.filter(f => f.control === control).map(f => f.status);
+  for (const s of ["FAIL", "MISSING", "STALE", "EXCEPTED", "PASS"]) if (st.includes(s)) return s;
+  return "NOT APPLICABLE";
+}
+function reduce(s, a) {
+  switch (a.type) {
+    case "advance": return { ...s, day: s.day + a.days };
+    case "drift": return { ...s, driftRuns: s.driftRuns + 1 };
+    case "unlisted tool": return { ...s, unlistedToolRuns: s.unlistedToolRuns + 1 };
+    case "new eval": return { ...s, evalRunDay: s.day, evalPassRate: a.rate };
+    case "exception": return { ...s, exception: { control: a.control, subject: a.subject, expiresDay: s.day + a.days } };
+    case "toggle stale": return { ...s, exceptionCoversStale: !s.exceptionCoversStale };
+  }
+  return s;
+}
+</script>
+
+<div class="grid">
+  <section>
+    <h2>Assessed on day <span id="day"></span></h2>
+    <p class="facts" id="facts"></p>
+    <table><thead><tr><th>Control</th><th>Status</th></tr></thead><tbody id="controls"></tbody></table>
+    <h2 style="margin-top:16px">Every finding</h2>
+    <table><tbody id="findings"></tbody></table>
+  </section>
+  <section>
+    <h2>Do anything</h2>
+    <div id="free"></div>
+    <p class="why">Day 0 is the assessment date in the demo. Days only move forward.</p>
+  </section>
+</div>
+<section style="margin-top:24px">
+  <h2>Walkthroughs</h2>
+  <div class="tabs" id="tabs"></div>
+  <p id="desc"></p>
+  <ol id="steps"></ol>
+</section>
+
+<script>
+const FREE = [
+  ["Move 1 day on", { type: "advance", days: 1 }], ["Move 10 days on", { type: "advance", days: 10 }],
+  ["A run drifts to a new model", { type: "drift" }], ["A run calls an unlisted tool", { type: "unlisted tool" }],
+  ["Run evals today (95%)", { type: "new eval", rate: 0.95 }], ["Run evals today (80%)", { type: "new eval", rate: 0.80 }],
+  ["Accept model drift for 25 days (all runs)", { type: "exception", control: "Pinned model", subject: "*", days: 25 }],
+  ["Accept eval gap for 20 days", { type: "exception", control: "Eval evidence", subject: "*", days: 20 }],
+  ["Accept run 11's tool call for 30 days", { type: "exception", control: "Tool allowlist", subject: "run 11", days: 30 }],
+  ["Switch: exceptions may hold STALE", { type: "toggle stale" }],
+];
+const SCENARIOS = [
+  { name: "Drift, accepted, then expires", desc: "Two runs drift. Governance accepts it for 25 days. Watch the control go FAIL → EXCEPTED → FAIL on day 25 exactly.",
+    steps: [2, 2, 6, 1, 1, 0, 0, 0, 0, 0] },
+  { name: "Evidence goes stale", desc: "Nothing changes in the agent, but the eval report ages past 30 days. PASS becomes STALE without anyone touching anything; a fresh eval run brings it back.",
+    steps: [1, 1, 1, 0, 4] },
+  { name: "Should an exception hold STALE?", desc: "Let the eval go stale, accept the gap for 20 days, then turn off 'exceptions may hold STALE'. Decide which behaviour you want.",
+    steps: [1, 1, 1, 0, 7, 9] },
+  { name: "One run excepted, others still fail", desc: "Two runs call unlisted tools. Run 11 is accepted. The control stays FAIL because run 12 is still a gap.",
+    steps: [3, 3, 8] },
+];
+let state, prevControls = {}, active = 0, stepIx = 0;
+function render() {
+  const fs = findings(state);
+  document.getElementById("day").textContent = state.day;
+  document.getElementById("facts").textContent =
+    `Eval last run on day ${state.evalRunDay} at ${Math.round(state.evalPassRate*100)}%. ` +
+    (state.exception ? `Exception on ${state.exception.control} (${state.exception.subject}) until day ${state.exception.expiresDay}. ` : "No exception. ") +
+    `Exceptions ${state.exceptionCoversStale ? "may" : "may not"} hold a STALE gap.`;
+  const controls = ["Pinned model", "Tool allowlist", "Eval evidence"];
+  document.getElementById("controls").innerHTML = controls.map(c => {
+    const st = rollup(fs, c);
+    const ch = prevControls[c] && prevControls[c] !== st ? "changed" : "";
+    prevControls[c] = st;
+    return `<tr><td>${c}</td><td><span class="chip ${st} ${ch}">${st}</span></td></tr>`;
+  }).join("");
+  document.getElementById("findings").innerHTML = fs.map(f =>
+    `<tr><td>${f.control}<div class="why">${f.subject}</div></td><td><span class="chip ${f.status}">${f.status}</span><div class="why">${f.why}</div></td></tr>`).join("");
+  document.getElementById("free").innerHTML = FREE.map(([l], i) => `<button onclick="act(${i})">${l}</button>`).join("");
+  const sc = SCENARIOS[active];
+  document.getElementById("tabs").innerHTML = SCENARIOS.map((s,i) => `<button class="${i===active?"active":""}" onclick="pick(${i})">${s.name}</button>`).join("");
+  document.getElementById("desc").textContent = sc.desc;
+  document.getElementById("steps").innerHTML = sc.steps.map((f,i) =>
+    `<li class="${i<stepIx?"done":i===stepIx?"next":""}"><button onclick="step(${i})" ${i!==stepIx?"disabled":""}>${FREE[f][0]}</button></li>`).join("");
+}
+function act(i) { state = reduce(state, FREE[i][1]); render(); }
+function pick(i) { active = i; stepIx = 0; state = initial(); prevControls = {}; render(); }
+function step(i) { if (i !== stepIx) return; act(SCENARIOS[active].steps[i]); stepIx++; render(); }
+state = initial(); render();
+</script>
+</body>
+</html>
