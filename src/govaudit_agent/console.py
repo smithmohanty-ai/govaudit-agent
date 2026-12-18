@@ -252,7 +252,8 @@ class Console:
                 capture_output=True,
                 text=True,
                 timeout=TIMEOUT_S,
-                env={**_base_env(), "NO_COLOR": "1"},
+                # never let a suite started from the page start the browser tests again
+                env={**_base_env(), "NO_COLOR": "1", "BROWSER_TESTS": "0"},
                 check=False,
             )
             elapsed = (time.perf_counter() - started) * 1000

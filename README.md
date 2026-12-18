@@ -52,6 +52,14 @@ uv run --group shots python scripts/capture_screenshots.py   # refresh the PNGs 
 | Record  | Runs the demo steps, including the ledger tamper and the `verify` that catches it, in a scratch folder (the checkout is never touched) and keeps each step's command, output, exit code, timing and changed files. Step through a recording or play it back. |
 | Images  | Lists the PNGs in `docs/img` and recaptures the three tabs with a headless browser, so the screenshots here match the current build.                          |
 
+A Playwright browser test drives the same page end to end (runs the suite, records a run and plays it back, opens the images) and saves a video of the session to `.govaudit/console/videos/`:
+
+```sh
+BROWSER_TESTS=1 uv run --group shots pytest tests/browser -v
+```
+
+CI runs it in a separate `browser` job and keeps the video as a build artifact.
+
 Results and recordings are kept in `.govaudit/console/`, which git ignores. The server listens on 127.0.0.1 only and runs a fixed set of commands; it takes no command text from the page. Screenshots use the installed Chrome, or Playwright's Chromium after `uv run --group shots playwright install chromium`.
 
 | Tests | Record |
