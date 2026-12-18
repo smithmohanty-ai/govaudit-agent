@@ -174,11 +174,39 @@ def build_parser() -> argparse.ArgumentParser:
     vf = sub.add_parser("verify", help="check the findings ledger's hash chain")
     vf.set_defaults(func=_cmd_verify)
 
+    sv = sub.add_parser("serve", help="read-only web view of the latest assessment")
+    sv.add_argument("--port", type=int, default=8770)
+    sv.set_defaults(func=_cmd_serve)
+
+    ex = sub.add_parser("export-ui", help="write the web view's data for the latest assessment")
+    ex.add_argument("--out", default="-", help="output file (default: stdout)")
+    ex.set_defaults(func=_cmd_export_ui)
+
     k = sub.add_parser("console", help="local page to run tests, record a run, capture images")
     k.add_argument("--port", type=int, default=8765)
     k.add_argument("--no-open", action="store_true", help="do not open a browser")
     k.set_defaults(func=_cmd_console)
     return p
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    from .api import serve
+
+    return serve(Path(args.workspace), port=args.port)
+
+
+def _cmd_export_ui(args: argparse.Namespace) -> int:
+    import json
+
+    from .api import bundle
+
+    text = json.dumps(bundle(Path(args.workspace)), indent=1, sort_keys=True) + "\n"
+    if args.out == "-":
+        sys.stdout.write(text)
+    else:
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"Web view data written to {args.out}")
+    return 0
 
 
 def _cmd_console(args) -> int:
