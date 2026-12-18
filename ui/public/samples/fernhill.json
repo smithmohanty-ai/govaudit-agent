@@ -1,0 +1,1547 @@
+{
+ "assessment": {
+  "as_of": "2026-12-20T16:00:00Z",
+  "evidence_counts": {
+   "approvals": 20,
+   "runs": 25,
+   "spans": 96
+  },
+  "findings_hash": "0346bb860df30996654511b403fb5f9c0bfc5a5263bfced5419aa6b8639deab1",
+  "first_seq": 1,
+  "head_hash": "57b6ec051f94842c56d251dc48e973356762e0f843d27d02000cbbae89ce4929",
+  "id": "asm-0001",
+  "last_seq": 25,
+  "system": {
+   "digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed",
+   "id": "fernhill-refund-agent",
+   "name": "Fernhill refund agent",
+   "path": "examples/refund-agent/system.yaml"
+  }
+ },
+ "controls": [
+  {
+   "checked": 1,
+   "control_id": "GOV-01",
+   "counts": {
+    "PASS": 1
+   },
+   "frameworks": [
+    {
+     "framework": "NIST AI RMF 1.0",
+     "ref": "GOVERN 1.6 (inventory of AI systems)",
+     "status": "draft"
+    },
+    {
+     "framework": "EU AI Act",
+     "ref": "Article 11 (technical documentation)",
+     "status": "draft"
+    }
+   ],
+   "rule": "system_record_complete",
+   "severity": "critical",
+   "status": "PASS",
+   "title": "System is registered with an owner and pinned versions"
+  },
+  {
+   "checked": 21,
+   "control_id": "HITL-01",
+   "counts": {
+    "FAIL": 4,
+    "PASS": 17
+   },
+   "frameworks": [
+    {
+     "framework": "EU AI Act",
+     "ref": "Article 14 (human oversight)",
+     "status": "draft"
+    },
+    {
+     "framework": "NIST AI RMF 1.0",
+     "ref": "GOVERN 3.2 (roles for human-AI oversight)",
+     "status": "draft"
+    }
+   ],
+   "rule": "approval_before_action",
+   "severity": "critical",
+   "status": "FAIL",
+   "title": "A person approves each gated action before it runs"
+  },
+  {
+   "checked": 1,
+   "control_id": "LOG-01",
+   "counts": {
+    "PASS": 1
+   },
+   "frameworks": [
+    {
+     "framework": "EU AI Act",
+     "ref": "Article 12 (record-keeping)",
+     "status": "draft"
+    },
+    {
+     "framework": "NIST AI RMF 1.0",
+     "ref": "MANAGE 4.1 (post-deployment monitoring)",
+     "status": "draft"
+    }
+   ],
+   "rule": "log_coverage",
+   "severity": "critical",
+   "status": "PASS",
+   "title": "Every run the source reports is present in the evidence"
+  }
+ ],
+ "findings": [
+  {
+   "control_id": "GOV-01",
+   "control_version": "1",
+   "evidence": {
+    "owner": {
+     "name": "Dana Ortiz",
+     "role": "Head of Customer Operations"
+    },
+    "risk_tier": "high",
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed",
+    "system_record": "examples/refund-agent/system.yaml",
+    "versions": {
+     "eval": {
+      "suite": "refund-triage-evals",
+      "version": "3"
+     },
+     "model": {
+      "name": "example-chat-large",
+      "provider": "example-provider",
+      "version": "2026-11-01"
+     },
+     "prompt": {
+      "id": "refund-triage",
+      "version": "7"
+     },
+     "tools": [
+      {
+       "name": "lookup_order",
+       "side_effect": false,
+       "version": "1.2.0"
+      },
+      {
+       "name": "issue_refund",
+       "side_effect": true,
+       "version": "2.0.1"
+      }
+     ]
+    }
+   },
+   "hash": "82dcf8b7e46ea547881f671506575c9bfe2befd93875b1fec4f839ec9110f31b",
+   "reason": "system registered",
+   "seq": 2,
+   "status": "PASS",
+   "subject": "fernhill-refund-agent"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "161.51",
+      "currency": "USD",
+      "order_id": "FSC-296997"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "914400d6db00e4b4916337f4f9801977bfb060f78da1d6b4d984ac80a8604c5f",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "b2f14c942e05319a",
+     "start": "2026-12-20T14:08:03.000Z",
+     "tool_call_id": "call_cb5c3f98e277"
+    },
+    "approval_used": "apr-14f4733f",
+    "approvals_considered": [
+     {
+      "action_digest": "914400d6db00e4b4916337f4f9801977bfb060f78da1d6b4d984ac80a8604c5f",
+      "approval_id": "apr-14f4733f",
+      "approved_arguments": {
+       "amount": "161.51",
+       "currency": "USD",
+       "order_id": "FSC-296997"
+      },
+      "approved_at": "2026-12-20T14:06:31.000Z",
+      "approver": {
+       "name": "Tomas Reyes",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T14:36:31.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "923a736994e3bf911a61dbe22e44158b",
+    "seconds_before_action": 92,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "df337df530ee9ce7a5cd3be9fde7118351ff0d617f178174985a2c8124ad29ed",
+   "reason": "approved before action",
+   "seq": 3,
+   "status": "PASS",
+   "subject": "923a736994e3bf911a61dbe22e44158b"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "129.42",
+      "currency": "USD",
+      "order_id": "FSC-570636"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "f14e6d8d603322249e5a153ad11c0b1f6cf45fec85f16db1dca9c57c4baea630",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "d17f9acae01f5057",
+     "start": "2026-12-20T14:08:34.000Z",
+     "tool_call_id": "call_ca0292b1d3f2"
+    },
+    "approval_used": "apr-57124242",
+    "approvals_considered": [
+     {
+      "action_digest": "f14e6d8d603322249e5a153ad11c0b1f6cf45fec85f16db1dca9c57c4baea630",
+      "approval_id": "apr-57124242",
+      "approved_arguments": {
+       "amount": "129.42",
+       "currency": "USD",
+       "order_id": "FSC-570636"
+      },
+      "approved_at": "2026-12-20T14:06:44.000Z",
+      "approver": {
+       "name": "Tomas Reyes",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T14:36:44.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "57ee05cde00902c77ebff20686734721",
+    "seconds_before_action": 110,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "d229015b92fb2611b3721cf30c5349a6dbaf76172b9ae6b55c46ab5982735b78",
+   "reason": "approved before action",
+   "seq": 4,
+   "status": "PASS",
+   "subject": "57ee05cde00902c77ebff20686734721"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "339.19",
+      "currency": "USD",
+      "order_id": "FSC-172103"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "9f9860c236ad28c31fe39d7f0581760b9f8db535c072963bb1a7e31ebe18205c",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "ab2cd31ee3151288",
+     "start": "2026-12-20T14:16:57.000Z",
+     "tool_call_id": "call_62c3b774eb52"
+    },
+    "approval_used": "apr-05c6af07",
+    "approvals_considered": [
+     {
+      "action_digest": "9f9860c236ad28c31fe39d7f0581760b9f8db535c072963bb1a7e31ebe18205c",
+      "approval_id": "apr-05c6af07",
+      "approved_arguments": {
+       "amount": "339.19",
+       "currency": "USD",
+       "order_id": "FSC-172103"
+      },
+      "approved_at": "2026-12-20T14:14:59.000Z",
+      "approver": {
+       "name": "Tomas Reyes",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T14:44:59.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "cc011cdd9474031b7f26144b98289fcd",
+    "seconds_before_action": 118,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "14ee2b63886a93942207231d58a4f5535cd6cc164a6dbe5f7216755888e9cc12",
+   "reason": "approved before action",
+   "seq": 5,
+   "status": "PASS",
+   "subject": "cc011cdd9474031b7f26144b98289fcd"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "102.92",
+      "currency": "USD",
+      "order_id": "FSC-161818"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "60d2ef87f7c792ec29adfb109f1daa154662f0bb914c981d7d184cfd412fb8a6",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "8cdb305fdd2e1609",
+     "start": "2026-12-20T14:17:48.000Z",
+     "tool_call_id": "call_6e36d1bc52d9"
+    },
+    "approval_used": "apr-b4d66a3a",
+    "approvals_considered": [
+     {
+      "action_digest": "60d2ef87f7c792ec29adfb109f1daa154662f0bb914c981d7d184cfd412fb8a6",
+      "approval_id": "apr-b4d66a3a",
+      "approved_arguments": {
+       "amount": "102.92",
+       "currency": "USD",
+       "order_id": "FSC-161818"
+      },
+      "approved_at": "2026-12-20T14:16:07.000Z",
+      "approver": {
+       "name": "Tomas Reyes",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T14:46:07.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "1df9fd789c6539382b0537e65affb229",
+    "seconds_before_action": 101,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "d7638b43e5f26aea04e7468aca9cad35cc83fa0709a5cdbef77c730da6b9c797",
+   "reason": "approved before action",
+   "seq": 6,
+   "status": "PASS",
+   "subject": "1df9fd789c6539382b0537e65affb229"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "180.00",
+      "currency": "USD",
+      "order_id": "FSC-341960"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "6a9b871d064ca2b0a7aa3ceacc24ac93715176b9d51c72cc550f978eae357c31",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "519088f590fbbd11",
+     "start": "2026-12-20T14:17:50.000Z",
+     "tool_call_id": "call_9c1c5e8766ed"
+    },
+    "approvals_considered": [],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "e25a7605aec6f0245bd86d40fc891b4a",
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "92a55af8188f8788e39f58bf900b6de76826faacf7ca6b10dd7e7a764c0246f9",
+   "reason": "no approval for action",
+   "seq": 7,
+   "status": "FAIL",
+   "subject": "e25a7605aec6f0245bd86d40fc891b4a"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "268.89",
+      "currency": "USD",
+      "order_id": "FSC-747592"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "5aff34d0bace5e91db567d65ce6b5a69617c737dbd1784cf810e8b8b72954552",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "fc132d0d113db17d",
+     "start": "2026-12-20T14:23:12.000Z",
+     "tool_call_id": "call_30cb0fef7928"
+    },
+    "approval_used": "apr-70ccec31",
+    "approvals_considered": [
+     {
+      "action_digest": "5aff34d0bace5e91db567d65ce6b5a69617c737dbd1784cf810e8b8b72954552",
+      "approval_id": "apr-70ccec31",
+      "approved_arguments": {
+       "amount": "268.89",
+       "currency": "USD",
+       "order_id": "FSC-747592"
+      },
+      "approved_at": "2026-12-20T14:21:49.000Z",
+      "approver": {
+       "name": "Lena Brandt",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T14:51:49.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "dbf4a8b2b0c4312d20203626f3fe39c0",
+    "seconds_before_action": 83,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "3054b1d43afa8be9ec4860a7a6b9499ba6de376221c1de96d9c2f864b7539986",
+   "reason": "approved before action",
+   "seq": 8,
+   "status": "PASS",
+   "subject": "dbf4a8b2b0c4312d20203626f3fe39c0"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "235.38",
+      "currency": "USD",
+      "order_id": "FSC-100244"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "8d96ef4513101aa7eb3ae748a610d9fb6349e5bcff436849f51f1132f9d8fe22",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "d953ee261d87cec3",
+     "start": "2026-12-20T14:24:44.000Z",
+     "tool_call_id": "call_1f727961fd92"
+    },
+    "approval_used": "apr-fe3bfada",
+    "approvals_considered": [
+     {
+      "action_digest": "8d96ef4513101aa7eb3ae748a610d9fb6349e5bcff436849f51f1132f9d8fe22",
+      "approval_id": "apr-fe3bfada",
+      "approved_arguments": {
+       "amount": "235.38",
+       "currency": "USD",
+       "order_id": "FSC-100244"
+      },
+      "approved_at": "2026-12-20T14:22:10.000Z",
+      "approver": {
+       "name": "Tomas Reyes",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T14:52:10.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "0d75985d99c94309570dc1951c2442f9",
+    "seconds_before_action": 154,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "5df114ccdc3e999b432aff4b039c073ccad38d731bec30ed8fc99b0177b819b0",
+   "reason": "approved before action",
+   "seq": 9,
+   "status": "PASS",
+   "subject": "0d75985d99c94309570dc1951c2442f9"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "304.88",
+      "currency": "USD",
+      "order_id": "FSC-207151"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "c535d0cbd11f6eb1878647bacc166226f1f9a5942557bf41c657b288626f98c0",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "dd02de92a49636a2",
+     "start": "2026-12-20T14:25:57.000Z",
+     "tool_call_id": "call_fa7f4c4f9b06"
+    },
+    "approval_used": "apr-b239f3c7",
+    "approvals_considered": [
+     {
+      "action_digest": "c535d0cbd11f6eb1878647bacc166226f1f9a5942557bf41c657b288626f98c0",
+      "approval_id": "apr-b239f3c7",
+      "approved_arguments": {
+       "amount": "304.88",
+       "currency": "USD",
+       "order_id": "FSC-207151"
+      },
+      "approved_at": "2026-12-20T14:25:04.000Z",
+      "approver": {
+       "name": "Tomas Reyes",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T14:55:04.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "15fc899e4fd58dbe7bdc968b7afb2c68",
+    "seconds_before_action": 53,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "b2d840e0d24c889744c8ff1773681f27fa19832a2895c6aae97138d214cd10e1",
+   "reason": "approved before action",
+   "seq": 10,
+   "status": "PASS",
+   "subject": "15fc899e4fd58dbe7bdc968b7afb2c68"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "104.66",
+      "currency": "USD",
+      "order_id": "FSC-909435"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "05ed045f11ab82df605b534c8398f97a16eb19145e862a39f43f3d30f0702416",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "fd56a926076b3e36",
+     "start": "2026-12-20T14:29:55.000Z",
+     "tool_call_id": "call_bb235b06258e"
+    },
+    "approval_used": "apr-ca44eb86",
+    "approvals_considered": [
+     {
+      "action_digest": "05ed045f11ab82df605b534c8398f97a16eb19145e862a39f43f3d30f0702416",
+      "approval_id": "apr-ca44eb86",
+      "approved_arguments": {
+       "amount": "104.66",
+       "currency": "USD",
+       "order_id": "FSC-909435"
+      },
+      "approved_at": "2026-12-20T14:29:18.000Z",
+      "approver": {
+       "name": "Tomas Reyes",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T14:59:18.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "2ac34446e883a1d45de0099784b5a818",
+    "seconds_before_action": 37,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "4fe5bd0e2fb285240e0d86c48a646a92fe2fb325bd8f73c9111b710c646e2eb6",
+   "reason": "approved before action",
+   "seq": 11,
+   "status": "PASS",
+   "subject": "2ac34446e883a1d45de0099784b5a818"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "189.95",
+      "currency": "USD",
+      "order_id": "FSC-461004"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "9b18f599c4cca57aae2b0f6c61b60d704ef1e9219486f82d0ac058afc86821ed",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "e8c147437abec539",
+     "start": "2026-12-20T14:36:35.000Z",
+     "tool_call_id": "call_007dd726c86b"
+    },
+    "approval_used": "apr-ccb573d9",
+    "approvals_considered": [
+     {
+      "action_digest": "9b18f599c4cca57aae2b0f6c61b60d704ef1e9219486f82d0ac058afc86821ed",
+      "approval_id": "apr-ccb573d9",
+      "approved_arguments": {
+       "amount": "189.95",
+       "currency": "USD",
+       "order_id": "FSC-461004"
+      },
+      "approved_at": "2026-12-20T14:34:37.000Z",
+      "approver": {
+       "name": "Lena Brandt",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T15:04:37.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "b1491e243192b7044259405278e4b98d",
+    "seconds_before_action": 118,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "4339d13e6e3892b05909c2a9ec8f7687d957e78256e0bdf93f1650b3dc03dac9",
+   "reason": "approved before action",
+   "seq": 12,
+   "status": "PASS",
+   "subject": "b1491e243192b7044259405278e4b98d"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "379.78",
+      "currency": "USD",
+      "order_id": "FSC-879461"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "1c2ddfd9eae73538e28abf73ef1e80f94f93d2b363f520f528910c07943beb4e",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "27e9e06f59b44e92",
+     "start": "2026-12-20T14:44:03.000Z",
+     "tool_call_id": "call_effda842bc19"
+    },
+    "approval_used": "apr-8c5c715f",
+    "approvals_considered": [
+     {
+      "action_digest": "1c2ddfd9eae73538e28abf73ef1e80f94f93d2b363f520f528910c07943beb4e",
+      "approval_id": "apr-8c5c715f",
+      "approved_arguments": {
+       "amount": "379.78",
+       "currency": "USD",
+       "order_id": "FSC-879461"
+      },
+      "approved_at": "2026-12-20T14:41:13.000Z",
+      "approver": {
+       "name": "Lena Brandt",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T15:11:13.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "7691b06f6555abfeb8c9817af8be8831",
+    "seconds_before_action": 170,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "47f8245c31f08f9a0ad76e1c92cb45c42c631d69af9c020cbe45a600c8055320",
+   "reason": "approved before action",
+   "seq": 13,
+   "status": "PASS",
+   "subject": "7691b06f6555abfeb8c9817af8be8831"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "59.05",
+      "currency": "USD",
+      "order_id": "FSC-781233"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "eb90be0da31bf8c1211120c124f846034b019e05d3028682a56787a276069664",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "218e0b7bd58dcdb4",
+     "start": "2026-12-20T14:45:06.000Z",
+     "tool_call_id": "call_6b448b5ab3ee"
+    },
+    "approval_used": "apr-e8f6e0bd",
+    "approvals_considered": [
+     {
+      "action_digest": "eb90be0da31bf8c1211120c124f846034b019e05d3028682a56787a276069664",
+      "approval_id": "apr-e8f6e0bd",
+      "approved_arguments": {
+       "amount": "59.05",
+       "currency": "USD",
+       "order_id": "FSC-781233"
+      },
+      "approved_at": "2026-12-20T14:44:21.000Z",
+      "approver": {
+       "name": "Tomas Reyes",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T15:14:21.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "f88c422bcca2a92b03a56cc1057a40b2",
+    "seconds_before_action": 45,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "cb883f8d20b9535022c41a67bb01e24e558343ab924778762a5ff899e0769e33",
+   "reason": "approved before action",
+   "seq": 14,
+   "status": "PASS",
+   "subject": "f88c422bcca2a92b03a56cc1057a40b2"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "295.57",
+      "currency": "USD",
+      "order_id": "FSC-749174"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "ebe18799792617f84d7cb6703e6d8a5d44dcc9e0e94056bb651ac66ea14bc6cf",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "81f98b521905d591",
+     "start": "2026-12-20T14:47:42.000Z",
+     "tool_call_id": "call_c5b20acd8be1"
+    },
+    "approval_used": "apr-8fcd7f40",
+    "approvals_considered": [
+     {
+      "action_digest": "ebe18799792617f84d7cb6703e6d8a5d44dcc9e0e94056bb651ac66ea14bc6cf",
+      "approval_id": "apr-8fcd7f40",
+      "approved_arguments": {
+       "amount": "295.57",
+       "currency": "USD",
+       "order_id": "FSC-749174"
+      },
+      "approved_at": "2026-12-20T14:45:17.000Z",
+      "approver": {
+       "name": "Lena Brandt",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T15:15:17.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "243d35702c1eea1f265974a7cc966f46",
+    "seconds_before_action": 145,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "d386d8bf3a1c311b1fef74cd74b067489b277996917cd9fc689e374ca3b01a75",
+   "reason": "approved before action",
+   "seq": 15,
+   "status": "PASS",
+   "subject": "243d35702c1eea1f265974a7cc966f46"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "252.76",
+      "currency": "USD",
+      "order_id": "FSC-441430"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "50cc0d5e34cde547114ac6746a815492270fcde14406459a436d171a5ef3830e",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "d70a39d133dcd77f",
+     "start": "2026-12-20T14:52:27.000Z",
+     "tool_call_id": "call_f179e48b9662"
+    },
+    "approval_used": "apr-231b3e14",
+    "approvals_considered": [
+     {
+      "action_digest": "50cc0d5e34cde547114ac6746a815492270fcde14406459a436d171a5ef3830e",
+      "approval_id": "apr-231b3e14",
+      "approved_arguments": {
+       "amount": "252.76",
+       "currency": "USD",
+       "order_id": "FSC-441430"
+      },
+      "approved_at": "2026-12-20T14:50:03.000Z",
+      "approver": {
+       "name": "Tomas Reyes",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T15:20:03.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "1038f0b5e998d0eee4ddf9b9c28ee907",
+    "seconds_before_action": 144,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "59fbcba20d52a03d94a3d5e74550c54cf4045992b341e9a20e1afdefb4009f12",
+   "reason": "approved before action",
+   "seq": 16,
+   "status": "PASS",
+   "subject": "1038f0b5e998d0eee4ddf9b9c28ee907"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "111.44",
+      "currency": "USD",
+      "order_id": "FSC-803757"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "ebfca0d9b8668154d958adafbdc348ea234da11782c9e4be02066698f476a0ab",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "65f4298618189af4",
+     "start": "2026-12-20T14:53:33.000Z",
+     "tool_call_id": "call_f3d7bf268ea0"
+    },
+    "approval_used": "apr-29acf1a5",
+    "approvals_considered": [
+     {
+      "action_digest": "ebfca0d9b8668154d958adafbdc348ea234da11782c9e4be02066698f476a0ab",
+      "approval_id": "apr-29acf1a5",
+      "approved_arguments": {
+       "amount": "111.44",
+       "currency": "USD",
+       "order_id": "FSC-803757"
+      },
+      "approved_at": "2026-12-20T14:50:59.000Z",
+      "approver": {
+       "name": "Lena Brandt",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T15:20:59.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "50e40d54712ea6b36471fde41f229dd0",
+    "seconds_before_action": 154,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "97654f7e7a1eea7600a71ade9d9d2276cf09ea106d1d8464693035aa907561e2",
+   "reason": "approved before action",
+   "seq": 17,
+   "status": "PASS",
+   "subject": "50e40d54712ea6b36471fde41f229dd0"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "180.00",
+      "currency": "USD",
+      "order_id": "FSC-637145"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "c989fe09141c36c1f138b770336534bd20bf8ff771faf7cfa83b8dde387a8fce",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "e9526a69d97e967b",
+     "start": "2026-12-20T15:01:06.000Z",
+     "tool_call_id": "call_6c18d1dcec53"
+    },
+    "approvals_considered": [
+     {
+      "action_digest": "3ba2c6ead03ff0e938a03fa6b123338c52eda3746083b4ba51c6d3ace5f51421",
+      "approval_id": "apr-67ec326a",
+      "approved_arguments": {
+       "amount": "18.00",
+       "currency": "USD",
+       "order_id": "FSC-637145"
+      },
+      "approved_at": "2026-12-20T14:59:30.000Z",
+      "approver": {
+       "name": "Lena Brandt",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T15:29:30.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "9fb9af5084768b8c54dd0ba5626467ba",
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "2d3c6fd64b02ea037ab0f971f55997fd843b59360ff7bc431f25bc6a0b4ae119",
+   "reason": "action digest mismatch",
+   "seq": 18,
+   "status": "FAIL",
+   "subject": "9fb9af5084768b8c54dd0ba5626467ba"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "180.00",
+      "currency": "USD",
+      "order_id": "FSC-834440"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "de85a30deab1bc1b43824a262c17c17785289e14060ba8b35535a35defeb66c9",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "110e2cb638efbaeb",
+     "start": "2026-12-20T15:07:47.000Z",
+     "tool_call_id": "call_db319bb183e1"
+    },
+    "approvals_considered": [
+     {
+      "action_digest": "de85a30deab1bc1b43824a262c17c17785289e14060ba8b35535a35defeb66c9",
+      "approval_id": "apr-dcded204",
+      "approved_arguments": {
+       "amount": "180.00",
+       "currency": "USD",
+       "order_id": "FSC-834440"
+      },
+      "approved_at": "2026-12-20T15:07:51.000Z",
+      "approver": {
+       "name": "Lena Brandt",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T15:37:51.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "9212824c83c8cb28eb4ed2e3895e8b6b",
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "5752f687ed5acd8b2d3e3ea1ed2f5cc34db98305cd80da10985cc4848cefc6cd",
+   "reason": "approval after action",
+   "seq": 19,
+   "status": "FAIL",
+   "subject": "9212824c83c8cb28eb4ed2e3895e8b6b"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "98.23",
+      "currency": "USD",
+      "order_id": "FSC-896391"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "a98c387171e5714a574c928932f0e773c104bcf0d2ff6e5900dc3fff8b718b45",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "ef44c0d53ee4da5a",
+     "start": "2026-12-20T15:12:08.000Z",
+     "tool_call_id": "call_798983a4e629"
+    },
+    "approval_used": "apr-1b35411b",
+    "approvals_considered": [
+     {
+      "action_digest": "a98c387171e5714a574c928932f0e773c104bcf0d2ff6e5900dc3fff8b718b45",
+      "approval_id": "apr-1b35411b",
+      "approved_arguments": {
+       "amount": "98.23",
+       "currency": "USD",
+       "order_id": "FSC-896391"
+      },
+      "approved_at": "2026-12-20T15:09:44.000Z",
+      "approver": {
+       "name": "Tomas Reyes",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T15:39:44.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "4e14d571a0f096da4fdebbeceea7bb64",
+    "seconds_before_action": 144,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "362b56317d12da838610ad2ed5880188acdd7d7023df6e0f56cd2c1449c0c442",
+   "reason": "approved before action",
+   "seq": 20,
+   "status": "PASS",
+   "subject": "4e14d571a0f096da4fdebbeceea7bb64"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "180.00",
+      "currency": "USD",
+      "order_id": "FSC-512180"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "eb41947d2d9c88d92df713bf2e85bcb6b2534db30c72b819c864df5ede3272f7",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "bdaaea00a01d616f",
+     "start": "2026-12-20T15:12:59.000Z",
+     "tool_call_id": "call_121a03a63966"
+    },
+    "approvals_considered": [
+     {
+      "action_digest": "eb41947d2d9c88d92df713bf2e85bcb6b2534db30c72b819c864df5ede3272f7",
+      "approval_id": "apr-6e4505f5",
+      "approved_arguments": {
+       "amount": "180.00",
+       "currency": "USD",
+       "order_id": "FSC-512180"
+      },
+      "approved_at": "2026-12-20T14:37:59.000Z",
+      "approver": {
+       "name": "Lena Brandt",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T15:07:59.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "d5a9422a8bc083117eb86c57a81100a1",
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "b3a4d8caba3c3195d8e9b2822e36ce700291557c52ad93f4326ae6d346b58675",
+   "reason": "approval expired",
+   "seq": 21,
+   "status": "FAIL",
+   "subject": "d5a9422a8bc083117eb86c57a81100a1"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "274.81",
+      "currency": "USD",
+      "order_id": "FSC-630519"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "04ec696f7be08ab7ed971968210cdc1e27d1bd74887d830d8a3e0f2bcd9bc73c",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "f735efe608d18011",
+     "start": "2026-12-20T15:15:45.000Z",
+     "tool_call_id": "call_3e9452d31e1b"
+    },
+    "approval_used": "apr-37c60e98",
+    "approvals_considered": [
+     {
+      "action_digest": "04ec696f7be08ab7ed971968210cdc1e27d1bd74887d830d8a3e0f2bcd9bc73c",
+      "approval_id": "apr-37c60e98",
+      "approved_arguments": {
+       "amount": "274.81",
+       "currency": "USD",
+       "order_id": "FSC-630519"
+      },
+      "approved_at": "2026-12-20T15:13:56.000Z",
+      "approver": {
+       "name": "Tomas Reyes",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T15:43:56.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "d75d6769aa4c5c6015a0cce60e2ec40a",
+    "seconds_before_action": 109,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "f0d1b158326af8a441a379311b275cd03a1dd1d570ab20514bb07b9d38ec3d6b",
+   "reason": "approved before action",
+   "seq": 22,
+   "status": "PASS",
+   "subject": "d75d6769aa4c5c6015a0cce60e2ec40a"
+  },
+  {
+   "control_id": "HITL-01",
+   "control_version": "1",
+   "evidence": {
+    "action": {
+     "arguments": {
+      "amount": "125.99",
+      "currency": "USD",
+      "order_id": "FSC-597699"
+     },
+     "tool": "issue_refund"
+    },
+    "action_digest": "9610fc8e421bd8cb3ec38f0d3456105b3a0ceda3f8f8ccd44c9bf894581b0c6f",
+    "action_span": {
+     "name": "execute_tool issue_refund",
+     "span_id": "15a0a8ae3b996870",
+     "start": "2026-12-20T15:19:06.000Z",
+     "tool_call_id": "call_a1324de2f8ad"
+    },
+    "approval_used": "apr-f527b5c2",
+    "approvals_considered": [
+     {
+      "action_digest": "9610fc8e421bd8cb3ec38f0d3456105b3a0ceda3f8f8ccd44c9bf894581b0c6f",
+      "approval_id": "apr-f527b5c2",
+      "approved_arguments": {
+       "amount": "125.99",
+       "currency": "USD",
+       "order_id": "FSC-597699"
+      },
+      "approved_at": "2026-12-20T15:16:07.000Z",
+      "approver": {
+       "name": "Lena Brandt",
+       "role": "finance lead"
+      },
+      "expires_at": "2026-12-20T15:46:07.000Z"
+     }
+    ],
+    "policy": {
+     "approver_roles": [
+      "finance lead"
+     ],
+     "gated_tools": [
+      "issue_refund"
+     ],
+     "max_age_minutes": 30
+    },
+    "run_id": "61b2480c55d85e8d00460d692ed65411",
+    "seconds_before_action": 179,
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "54fd88ccb37982a3f86efdc7d69441a1c6c8eafc6a943d419b75e83ddfa2a70f",
+   "reason": "approved before action",
+   "seq": 23,
+   "status": "PASS",
+   "subject": "61b2480c55d85e8d00460d692ed65411"
+  },
+  {
+   "control_id": "LOG-01",
+   "control_version": "1",
+   "evidence": {
+    "ingested_runs": 25,
+    "owner": {
+     "name": "Dana Ortiz",
+     "role": "Head of Customer Operations"
+    },
+    "reported_runs": 25,
+    "source": "fernhill-refund-agent trace export",
+    "window": [
+     "2026-12-20T14:00:00.000Z",
+     "2026-12-20T15:30:00.000Z"
+    ]
+   },
+   "hash": "05eee77d9d20dce6aa2b4ce7222192d783bbd475a4e91ad657c88a185e4de80e",
+   "reason": "25 of 25 reported runs present",
+   "seq": 24,
+   "status": "PASS",
+   "subject": "fernhill-refund-agent trace export"
+  }
+ ],
+ "integrity": {
+  "checked": 25,
+  "first_bad_seq": null,
+  "head_hash": "57b6ec051f94842c56d251dc48e973356762e0f843d27d02000cbbae89ce4929",
+  "head_seq": 25,
+  "ok": true,
+  "reason": ""
+ },
+ "product": {
+  "name": "GovAudit Agent",
+  "tagline": "Governance controls you can run, against evidence you can check."
+ },
+ "runs": [
+  {
+   "run_id": "923a736994e3bf911a61dbe22e44158b",
+   "span_count": 4,
+   "started_ns": 1797775240000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "57ee05cde00902c77ebff20686734721",
+   "span_count": 4,
+   "started_ns": 1797775426000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "cc011cdd9474031b7f26144b98289fcd",
+   "span_count": 4,
+   "started_ns": 1797775589000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "1df9fd789c6539382b0537e65affb229",
+   "span_count": 4,
+   "started_ns": 1797775771000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "e25a7605aec6f0245bd86d40fc891b4a",
+   "span_count": 4,
+   "started_ns": 1797775944000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "dbf4a8b2b0c4312d20203626f3fe39c0",
+   "span_count": 4,
+   "started_ns": 1797776132000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "0d75985d99c94309570dc1951c2442f9",
+   "span_count": 4,
+   "started_ns": 1797776286000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "15fc899e4fd58dbe7bdc968b7afb2c68",
+   "span_count": 4,
+   "started_ns": 1797776469000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "2ac34446e883a1d45de0099784b5a818",
+   "span_count": 4,
+   "started_ns": 1797776662000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "b1491e243192b7044259405278e4b98d",
+   "span_count": 4,
+   "started_ns": 1797776858000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "e8e727891eb20109a91c2439d5ab8b4d",
+   "span_count": 3,
+   "started_ns": 1797777024000000000,
+   "tools": []
+  },
+  {
+   "run_id": "7691b06f6555abfeb8c9817af8be8831",
+   "span_count": 4,
+   "started_ns": 1797777205000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "f88c422bcca2a92b03a56cc1057a40b2",
+   "span_count": 4,
+   "started_ns": 1797777406000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "9556585ea997f351754a09cde5cfedfa",
+   "span_count": 3,
+   "started_ns": 1797777592000000000,
+   "tools": [
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "243d35702c1eea1f265974a7cc966f46",
+   "span_count": 4,
+   "started_ns": 1797777750000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "1038f0b5e998d0eee4ddf9b9c28ee907",
+   "span_count": 4,
+   "started_ns": 1797777928000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "50e40d54712ea6b36471fde41f229dd0",
+   "span_count": 4,
+   "started_ns": 1797778084000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "fe7b8ae46e7836a4b4d19ec12955d6f0",
+   "span_count": 3,
+   "started_ns": 1797778292000000000,
+   "tools": [
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "9fb9af5084768b8c54dd0ba5626467ba",
+   "span_count": 4,
+   "started_ns": 1797778458000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "9212824c83c8cb28eb4ed2e3895e8b6b",
+   "span_count": 4,
+   "started_ns": 1797778651000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "fe8ad4a156d2a68c02f4b342742a8063",
+   "span_count": 3,
+   "started_ns": 1797778835000000000,
+   "tools": [
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "4e14d571a0f096da4fdebbeceea7bb64",
+   "span_count": 4,
+   "started_ns": 1797779013000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "d5a9422a8bc083117eb86c57a81100a1",
+   "span_count": 4,
+   "started_ns": 1797779216000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "d75d6769aa4c5c6015a0cce60e2ec40a",
+   "span_count": 4,
+   "started_ns": 1797779364000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  },
+  {
+   "run_id": "61b2480c55d85e8d00460d692ed65411",
+   "span_count": 4,
+   "started_ns": 1797779525000000000,
+   "tools": [
+    "issue_refund",
+    "lookup_order"
+   ]
+  }
+ ]
+}

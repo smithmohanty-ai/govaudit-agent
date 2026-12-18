@@ -27,3 +27,9 @@ data/
 *.mp4
 *.mov
 *.cast
+
+# Web view build output and browser test results
+ui/node_modules/
+ui/dist/
+ui/test-results/
+ui/playwright-report/
