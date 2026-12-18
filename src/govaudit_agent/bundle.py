@@ -244,7 +244,7 @@ def write_bundle(bundle: dict[str, Any], out: Path) -> None:
 def diff_markdown(before: dict[str, Any], after: dict[str, Any]) -> tuple[str, bool]:
     """Control-by-control change between two bundles' payloads. Returns the Markdown and
     whether any control got worse."""
-    rank = {"PASS": 0, "NOT_APPLICABLE": 0, "EXCEPTED": 1, "STALE": 2, "MISSING": 3, "FAIL": 3}
+    rank = {"PASS": 0, "NOT_APPLICABLE": 0, "EXCEPTED": 1, "STALE": 2, "MISSING": 3, "FAIL": 4}
     old = {r["control_id"]: r for r in before["results"]}
     new = {r["control_id"]: r for r in after["results"]}
     rows, worse = [], False

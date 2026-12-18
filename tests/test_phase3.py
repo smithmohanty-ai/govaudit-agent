@@ -271,6 +271,17 @@ def test_diff_flags_a_control_that_got_worse():
     assert worse and "| REL-01 | PASS | STALE | 0 → 1 | worse |" in text
 
 
+def test_diff_missing_to_fail_is_worse():
+    def one(status):
+        return {
+            "assessment_id": "a",
+            "results": [{"control_id": "LOG-01", "status": status, "counts": {status: 1}}],
+        }
+
+    text, worse = bundle.diff_markdown(one("MISSING"), one("FAIL"))
+    assert worse and "| LOG-01 | MISSING | FAIL | 1 → 1 | worse |" in text
+
+
 # ---- scale --------------------------------------------------------------------------
 
 
