@@ -17,3 +17,18 @@ Setup: terminal at 120 columns, font 16 pt or larger, dark theme, repo root. Run
 
 - Trim to about 60 seconds; keep the four red FAIL lines and the integrity FAIL on screen for at least 2 seconds each.
 - Upload the video as an asset on a GitHub release (for example `v0.0.1-demo`), or drag it into the README editor on GitHub. Video files are in `.gitignore` and stay out of git history.
+
+# Phase 2 demo: evidence graph (about 60 seconds)
+
+Setup: browser at 125% zoom, window 1440 wide. Run `scripts/demo.sh` up to `assess` (or the four commands in the README) so `.govaudit/` holds a fresh assessment, build the page once (`pnpm -C ui install && pnpm -C ui build`), then `uv run govaudit serve` and open http://127.0.0.1:8770/.
+
+| Time | On screen | Say |
+| ---- | --------- | --- |
+| 0:00 | Whole page, green "Ledger verified" bar | "Same assessment as the terminal demo, now as a graph. Left is the gap report, right is every run the refund agent made." |
+| 0:08 | Controls list | "Registration and log coverage pass. Human approval fails four times." |
+| 0:14 | Click "HITL-01 FAIL: no approval for action" | "One click lights the chain: system record, the run, the refund span for 180 dollars, and a red dashed edge to no approval recorded." |
+| 0:26 | Evidence chain panel | "Every line comes from the ledger entry, with its number and hash. The reasons are the CLI report's words." |
+| 0:34 | Click the digest-mismatch gap | "Here an approval exists, but it was for 18 dollars. The digests do not match." |
+| 0:42 | Terminal: run the tamper step from `scripts/demo.sh`, then Reload | "Now flip that first FAIL to PASS directly in the database and reload." |
+| 0:50 | Red banner, "Show entry 7" | "The page refuses to trust it: integrity fails at entry 7, and the graph still shows that payment had no approval." |
+| 0:57 | Back to the graph | "Read-only, local, and checkable by anyone holding the ledger." |
