@@ -12,7 +12,14 @@ from typing import Any
 from .brand import PRODUCT_NAME
 from .ledger import FindingsLedger
 
-ICON = {"PASS": "PASS", "FAIL": "**FAIL**", "MISSING": "**MISSING**", "NOT_APPLICABLE": "N/A"}
+ICON = {
+    "PASS": "PASS",
+    "FAIL": "**FAIL**",
+    "MISSING": "**MISSING**",
+    "STALE": "**STALE**",
+    "EXCEPTED": "EXCEPTED",
+    "NOT_APPLICABLE": "N/A",
+}
 
 
 def _short(h: str, n: int = 12) -> str:
@@ -116,14 +123,14 @@ def build_report(ledger: FindingsLedger, assessment_id: str | None = None) -> st
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for r in c["results"]:
-        bad = r["counts"].get("FAIL", 0) + r["counts"].get("MISSING", 0)
+        bad = sum(r["counts"].get(k, 0) for k in ("FAIL", "MISSING", "STALE"))
         out.append(
             f"| {_md(r['control_id'])} | {_md(r['title'])} | {_md(r['severity'])} "
             f"| {ICON[r['status']]} "
             f"| {_md(r['checked'])} | {bad} |"
         )
 
-    gaps = [f for f in findings if f["body"]["status"] in ("FAIL", "MISSING")]
+    gaps = [f for f in findings if f["body"]["status"] in ("FAIL", "MISSING", "STALE")]
     out += ["", f"## Gaps ({len(gaps)})", ""]
     if not gaps:
         out.append("No gaps. Every applicable control passed on the evidence above.")
@@ -144,6 +151,20 @@ def build_report(ledger: FindingsLedger, assessment_id: str | None = None) -> st
             out += _chain_log(b)
         else:
             out.append("```json\n" + json.dumps(b["evidence"], indent=2, sort_keys=True) + "\n```")
+        out.append("")
+
+    excepted = [f for f in findings if f["body"]["status"] == "EXCEPTED"]
+    if excepted:
+        out += [f"## Excepted ({len(excepted)})", ""]
+        for f in excepted:
+            b = f["body"]
+            ex = b["evidence"].get("exception", {})
+            out.append(
+                f"- {_md(b['control_id'])} `{_md(b['subject'][:16])}`: "
+                f"{_md(b['evidence'].get('status_before_exception', ''))} "
+                f"held as {_md(ex.get('id', ''))} by {_md(ex.get('approved_by', ''))} "
+                f"until {_md(ex.get('expires', ''))}"
+            )
         out.append("")
 
     passes = [f for f in findings if f["body"]["status"] == "PASS"]

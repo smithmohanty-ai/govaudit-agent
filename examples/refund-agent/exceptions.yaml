@@ -1,0 +1,9 @@
+# Approved exceptions for the refund agent. Every value is synthetic.
+# An exception turns a matching gap into EXCEPTED until it expires; it never hides it.
+exceptions:
+  - id: EX-001
+    control: GOV-02
+    subject: "*"
+    reason: Provider moved the model to a new dated version; re-eval scheduled before cutover.
+    approved_by: AI governance lead
+    expires: "2027-01-15T00:00:00Z"

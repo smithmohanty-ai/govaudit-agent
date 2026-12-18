@@ -1,0 +1,22 @@
+id: GOV-02
+version: "1"
+title: Every model call uses the pinned model version
+objective: >-
+  The model version that answered each call in the traces matches the version pinned in
+  the system record. A provider-side version change shows up as a finding per run, with
+  the expected and the seen version, before it shows up as a behaviour change.
+owner_role: AI platform lead
+severity: high
+applies_to_risk_tiers: [medium, high]
+evidence: [system_record, spans]
+check:
+  rule: model_pinned
+  params:
+    operation: chat
+frameworks:
+  - framework: NIST AI RMF 1.0
+    ref: MANAGE 2.4 (mechanisms to supersede or deactivate)
+    status: draft
+  - framework: EU AI Act
+    ref: Article 15 (accuracy, robustness)
+    status: draft

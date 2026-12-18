@@ -54,7 +54,7 @@ def test_bundle_holds_the_seeded_runs_controls_and_findings(workspace):
     b = bundle(workspace)
     assert b["assessment"]["id"] == "asm-0001"
     assert len(b["runs"]) == 25
-    assert [c["control_id"] for c in b["controls"]] == ["GOV-01", "HITL-01", "LOG-01"]
+    assert [c["control_id"] for c in b["controls"]][:4] == ["GOV-01", "GOV-02", "HITL-01", "LOG-01"]
     hitl = next(c for c in b["controls"] if c["control_id"] == "HITL-01")
     assert hitl["status"] == "FAIL" and hitl["counts"] == {"FAIL": 4, "PASS": 17}
     assert hitl["frameworks"], "framework mappings travel with the control"

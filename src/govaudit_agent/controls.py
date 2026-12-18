@@ -11,8 +11,16 @@ from pydantic import BaseModel, ConfigDict, Field
 from .hashing import file_digest
 
 Severity = Literal["critical", "high", "medium", "low"]
-EvidenceKind = Literal["system_record", "spans", "approvals", "source_manifest"]
-RuleName = Literal["system_record_complete", "approval_before_action", "log_coverage"]
+EvidenceKind = Literal["system_record", "spans", "approvals", "source_manifest", "eval_report"]
+RuleName = Literal[
+    "system_record_complete",
+    "approval_before_action",
+    "log_coverage",
+    "model_pinned",
+    "tool_allowlist",
+    "injection_contained",
+    "eval_evidence",
+]
 
 
 class _Strict(BaseModel):

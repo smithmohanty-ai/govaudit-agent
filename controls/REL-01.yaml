@@ -1,0 +1,22 @@
+id: REL-01
+version: "1"
+title: The pinned eval suite passed recently
+objective: >-
+  An offline eval report exists for the eval suite and version pinned in the system
+  record, its pass rate meets the bar, and it is recent. An old report is STALE, not PASS.
+owner_role: AI quality lead
+severity: high
+applies_to_risk_tiers: [medium, high]
+evidence: [system_record, eval_report]
+check:
+  rule: eval_evidence
+  params:
+    min_pass_rate: 0.9
+    max_age_days: 30
+frameworks:
+  - framework: NIST AI RMF 1.0
+    ref: MEASURE 2.3 (performance measured in deployment-like conditions)
+    status: draft
+  - framework: EU AI Act
+    ref: Article 15 (accuracy)
+    status: draft

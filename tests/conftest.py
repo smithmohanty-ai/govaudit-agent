@@ -36,6 +36,8 @@ def make_store(tmp_path):
         store.ingest_manifest(src["manifest"])
         store.ingest_otlp(src["spans"])
         store.ingest_approvals(src["approvals"])
+        if "evals" in src:
+            store.ingest_evals(src["evals"])
         stores.append(store)
         return store, ds, src
 

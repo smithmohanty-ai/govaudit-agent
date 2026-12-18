@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .hashing import action_digest, canonical_json
+from .hashing import action_digest, canonical_json, sha256_hex
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS spans (
@@ -44,6 +44,15 @@ CREATE TABLE IF NOT EXISTS approvals (
     expires_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS approvals_run ON approvals (run_id);
+CREATE TABLE IF NOT EXISTS eval_reports (
+    suite TEXT NOT NULL,
+    version TEXT NOT NULL,
+    run_at TEXT NOT NULL,
+    cases INTEGER NOT NULL,
+    passed INTEGER NOT NULL,
+    digest TEXT NOT NULL,
+    PRIMARY KEY (suite, version, run_at)
+);
 CREATE TABLE IF NOT EXISTS sources (
     name TEXT PRIMARY KEY,
     run_count INTEGER NOT NULL,
@@ -206,7 +215,48 @@ class EvidenceStore:
             )
         return m
 
+    def ingest_evals(self, path: Path) -> dict[str, Any]:
+        """Load an offline eval run: suite, version, when it ran, cases and passes."""
+        raw = path.read_bytes()
+        e = json.loads(raw)
+        for key in ("suite", "version", "run_at", "cases", "passed"):
+            if key not in e:
+                raise ValueError(f"{path}: eval report has no '{key}'")
+        if not _is_aware(e["run_at"]):
+            raise ValueError(f"{path}: run_at must be ISO 8601 with a time zone")
+        if not 0 <= int(e["passed"]) <= int(e["cases"]):
+            raise ValueError(f"{path}: passed must be between 0 and cases")
+        with self.db:
+            self.db.execute(
+                "INSERT OR IGNORE INTO eval_reports VALUES (?,?,?,?,?,?)",
+                (
+                    e["suite"],
+                    str(e["version"]),
+                    e["run_at"],
+                    int(e["cases"]),
+                    int(e["passed"]),
+                    sha256_hex(raw),
+                ),
+            )
+        return e
+
     # ---- queries ------------------------------------------------------------
+
+    def eval_reports(self) -> list[dict[str, Any]]:
+        rows = self.db.execute("SELECT * FROM eval_reports ORDER BY run_at DESC").fetchall()
+        return [dict(r) for r in rows]
+
+    def spans_by_operation(self, operation: str) -> list[dict[str, Any]]:
+        rows = self.db.execute(
+            "SELECT * FROM spans WHERE operation = ? ORDER BY start_ns, trace_id", (operation,)
+        ).fetchall()
+        return [self._span(r) for r in rows]
+
+    def guardrail_spans(self) -> list[dict[str, Any]]:
+        rows = self.db.execute(
+            "SELECT * FROM spans WHERE name LIKE 'guardrail %' ORDER BY start_ns, trace_id"
+        ).fetchall()
+        return [self._span(r) for r in rows]
 
     def span_count(self) -> int:
         return self.db.execute("SELECT COUNT(*) FROM spans").fetchone()[0]
