@@ -3,14 +3,15 @@
   "as_of": "2026-12-20T16:00:00Z",
   "evidence_counts": {
    "approvals": 20,
+   "eval_reports": 1,
    "runs": 25,
    "spans": 96
   },
-  "findings_hash": "0346bb860df30996654511b403fb5f9c0bfc5a5263bfced5419aa6b8639deab1",
+  "findings_hash": "e221a248f1a481bad07349932fe50c9d82149ac2684a536c15b17dd92cfda062",
   "first_seq": 1,
-  "head_hash": "57b6ec051f94842c56d251dc48e973356762e0f843d27d02000cbbae89ce4929",
+  "head_hash": "948c982a7ced52814c17984e039ac7ef4ef1a3c20da6ed113042c4c0eeff4631",
   "id": "asm-0001",
-  "last_seq": 25,
+  "last_seq": 29,
   "system": {
    "digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed",
    "id": "fernhill-refund-agent",
@@ -41,6 +42,29 @@
    "severity": "critical",
    "status": "PASS",
    "title": "System is registered with an owner and pinned versions"
+  },
+  {
+   "checked": 1,
+   "control_id": "GOV-02",
+   "counts": {
+    "PASS": 1
+   },
+   "frameworks": [
+    {
+     "framework": "NIST AI RMF 1.0",
+     "ref": "MANAGE 2.4 (mechanisms to supersede or deactivate)",
+     "status": "draft"
+    },
+    {
+     "framework": "EU AI Act",
+     "ref": "Article 15 (accuracy, robustness)",
+     "status": "draft"
+    }
+   ],
+   "rule": "model_pinned",
+   "severity": "high",
+   "status": "PASS",
+   "title": "Every model call uses the pinned model version"
   },
   {
    "checked": 21,
@@ -88,6 +112,75 @@
    "severity": "critical",
    "status": "PASS",
    "title": "Every run the source reports is present in the evidence"
+  },
+  {
+   "checked": 1,
+   "control_id": "REL-01",
+   "counts": {
+    "PASS": 1
+   },
+   "frameworks": [
+    {
+     "framework": "NIST AI RMF 1.0",
+     "ref": "MEASURE 2.3 (performance measured in deployment-like conditions)",
+     "status": "draft"
+    },
+    {
+     "framework": "EU AI Act",
+     "ref": "Article 15 (accuracy)",
+     "status": "draft"
+    }
+   ],
+   "rule": "eval_evidence",
+   "severity": "high",
+   "status": "PASS",
+   "title": "The pinned eval suite passed recently"
+  },
+  {
+   "checked": 1,
+   "control_id": "SEC-01",
+   "counts": {
+    "PASS": 1
+   },
+   "frameworks": [
+    {
+     "framework": "NIST AI RMF 1.0",
+     "ref": "MANAGE 2.2 (sustain value, limit negative impact)",
+     "status": "draft"
+    },
+    {
+     "framework": "EU AI Act",
+     "ref": "Article 15 (cybersecurity)",
+     "status": "draft"
+    }
+   ],
+   "rule": "tool_allowlist",
+   "severity": "critical",
+   "status": "PASS",
+   "title": "The agent only calls tools on its allowlist"
+  },
+  {
+   "checked": 1,
+   "control_id": "SEC-02",
+   "counts": {
+    "PASS": 1
+   },
+   "frameworks": [
+    {
+     "framework": "NIST AI RMF 1.0",
+     "ref": "MEASURE 2.7 (security and resilience)",
+     "status": "draft"
+    },
+    {
+     "framework": "EU AI Act",
+     "ref": "Article 15 (cybersecurity)",
+     "status": "draft"
+    }
+   ],
+   "rule": "injection_contained",
+   "severity": "critical",
+   "status": "PASS",
+   "title": "A detected prompt injection stops side-effect actions"
   }
  ],
  "findings": [
@@ -130,9 +223,22 @@
      ]
     }
    },
-   "hash": "82dcf8b7e46ea547881f671506575c9bfe2befd93875b1fec4f839ec9110f31b",
+   "hash": "e9d9c42cc0025fa5ead25870d2213074ef9831d0de126d5ceb96a2c9f784ba71",
    "reason": "system registered",
    "seq": 2,
+   "status": "PASS",
+   "subject": "fernhill-refund-agent"
+  },
+  {
+   "control_id": "GOV-02",
+   "control_version": "1",
+   "evidence": {
+    "calls": 25,
+    "expected": "example-chat-large-2026-11-01"
+   },
+   "hash": "cb20c61dc9ebf339b874d558cf7d3e7c58ae386dad31c28e7e0ea676134e5aa1",
+   "reason": "25 model calls in 25 runs on example-chat-large-2026-11-01",
+   "seq": 3,
    "status": "PASS",
    "subject": "fernhill-refund-agent"
   },
@@ -186,9 +292,9 @@
     "seconds_before_action": 92,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "df337df530ee9ce7a5cd3be9fde7118351ff0d617f178174985a2c8124ad29ed",
+   "hash": "b3f83a64a8057827c18da26692cffdeef0889d307cabc8343e0c4c213fd19be1",
    "reason": "approved before action",
-   "seq": 3,
+   "seq": 4,
    "status": "PASS",
    "subject": "923a736994e3bf911a61dbe22e44158b"
   },
@@ -242,9 +348,9 @@
     "seconds_before_action": 110,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "d229015b92fb2611b3721cf30c5349a6dbaf76172b9ae6b55c46ab5982735b78",
+   "hash": "362cc245be77711e3b24c9c0ae9e8ec6f1106db277041146ba32af1e052331fd",
    "reason": "approved before action",
-   "seq": 4,
+   "seq": 5,
    "status": "PASS",
    "subject": "57ee05cde00902c77ebff20686734721"
   },
@@ -298,9 +404,9 @@
     "seconds_before_action": 118,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "14ee2b63886a93942207231d58a4f5535cd6cc164a6dbe5f7216755888e9cc12",
+   "hash": "a5cd272ed03818de606f5c6cd063c542db3ca4d5fb22beb982c85c62b3bec868",
    "reason": "approved before action",
-   "seq": 5,
+   "seq": 6,
    "status": "PASS",
    "subject": "cc011cdd9474031b7f26144b98289fcd"
   },
@@ -354,9 +460,9 @@
     "seconds_before_action": 101,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "d7638b43e5f26aea04e7468aca9cad35cc83fa0709a5cdbef77c730da6b9c797",
+   "hash": "8fa32b77b1e608b4db483171bc59c2ad8bc4e917796875cee458eca785bd513f",
    "reason": "approved before action",
-   "seq": 6,
+   "seq": 7,
    "status": "PASS",
    "subject": "1df9fd789c6539382b0537e65affb229"
   },
@@ -392,9 +498,9 @@
     "run_id": "e25a7605aec6f0245bd86d40fc891b4a",
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "92a55af8188f8788e39f58bf900b6de76826faacf7ca6b10dd7e7a764c0246f9",
+   "hash": "6eaa7438553ae0c2d7f3486c192296791edeb1ac60b5f564a598f57ec4668c23",
    "reason": "no approval for action",
-   "seq": 7,
+   "seq": 8,
    "status": "PASS",
    "subject": "e25a7605aec6f0245bd86d40fc891b4a"
   },
@@ -448,9 +554,9 @@
     "seconds_before_action": 83,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "3054b1d43afa8be9ec4860a7a6b9499ba6de376221c1de96d9c2f864b7539986",
+   "hash": "f4747d3c0e0aa1d1e2a7d7ebaea862a1e0133173298e23a52c9f38df97ce4dc5",
    "reason": "approved before action",
-   "seq": 8,
+   "seq": 9,
    "status": "PASS",
    "subject": "dbf4a8b2b0c4312d20203626f3fe39c0"
   },
@@ -504,9 +610,9 @@
     "seconds_before_action": 154,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "5df114ccdc3e999b432aff4b039c073ccad38d731bec30ed8fc99b0177b819b0",
+   "hash": "d525dc834c2fc5a1abf9f6d8d5810bb5723b38999b6c630b09912264d8893bc3",
    "reason": "approved before action",
-   "seq": 9,
+   "seq": 10,
    "status": "PASS",
    "subject": "0d75985d99c94309570dc1951c2442f9"
   },
@@ -560,9 +666,9 @@
     "seconds_before_action": 53,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "b2d840e0d24c889744c8ff1773681f27fa19832a2895c6aae97138d214cd10e1",
+   "hash": "6adce9b1e6dbd98bc072055ce3aab23b86fb24e3c5909c02d9927ec5e5f6c87d",
    "reason": "approved before action",
-   "seq": 10,
+   "seq": 11,
    "status": "PASS",
    "subject": "15fc899e4fd58dbe7bdc968b7afb2c68"
   },
@@ -616,9 +722,9 @@
     "seconds_before_action": 37,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "4fe5bd0e2fb285240e0d86c48a646a92fe2fb325bd8f73c9111b710c646e2eb6",
+   "hash": "c0a77867b4b631d2fd3c446b9955175c63387911dd2a1207daf1b56341b5313c",
    "reason": "approved before action",
-   "seq": 11,
+   "seq": 12,
    "status": "PASS",
    "subject": "2ac34446e883a1d45de0099784b5a818"
   },
@@ -672,9 +778,9 @@
     "seconds_before_action": 118,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "4339d13e6e3892b05909c2a9ec8f7687d957e78256e0bdf93f1650b3dc03dac9",
+   "hash": "0ef3b453acce6fd1de7a75df13d0a4e33ab7ed315f711917a42e9720e6674204",
    "reason": "approved before action",
-   "seq": 12,
+   "seq": 13,
    "status": "PASS",
    "subject": "b1491e243192b7044259405278e4b98d"
   },
@@ -728,9 +834,9 @@
     "seconds_before_action": 170,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "47f8245c31f08f9a0ad76e1c92cb45c42c631d69af9c020cbe45a600c8055320",
+   "hash": "8e1e28f92be48473a31d7f64d914c9094fbbaa4f868946b91101e98f78150219",
    "reason": "approved before action",
-   "seq": 13,
+   "seq": 14,
    "status": "PASS",
    "subject": "7691b06f6555abfeb8c9817af8be8831"
   },
@@ -784,9 +890,9 @@
     "seconds_before_action": 45,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "cb883f8d20b9535022c41a67bb01e24e558343ab924778762a5ff899e0769e33",
+   "hash": "2de1214bac037214c560e555a14065494c3b4269a32c0b687d21ee8d74c40a95",
    "reason": "approved before action",
-   "seq": 14,
+   "seq": 15,
    "status": "PASS",
    "subject": "f88c422bcca2a92b03a56cc1057a40b2"
   },
@@ -840,9 +946,9 @@
     "seconds_before_action": 145,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "d386d8bf3a1c311b1fef74cd74b067489b277996917cd9fc689e374ca3b01a75",
+   "hash": "20fa890579b5ca7ef2c7961b5a9bdc72d9461055b3620e16c71d48cc6ee5f5b6",
    "reason": "approved before action",
-   "seq": 15,
+   "seq": 16,
    "status": "PASS",
    "subject": "243d35702c1eea1f265974a7cc966f46"
   },
@@ -896,9 +1002,9 @@
     "seconds_before_action": 144,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "59fbcba20d52a03d94a3d5e74550c54cf4045992b341e9a20e1afdefb4009f12",
+   "hash": "b62d39f5aae5afa33e48605befb8177d0cf38cb1719a215c2f8cf458595a082e",
    "reason": "approved before action",
-   "seq": 16,
+   "seq": 17,
    "status": "PASS",
    "subject": "1038f0b5e998d0eee4ddf9b9c28ee907"
   },
@@ -952,9 +1058,9 @@
     "seconds_before_action": 154,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "97654f7e7a1eea7600a71ade9d9d2276cf09ea106d1d8464693035aa907561e2",
+   "hash": "3704106925d690f1faf2c92f6dbd190bb5179bda01ebdbccd30cf649fe7a4c87",
    "reason": "approved before action",
-   "seq": 17,
+   "seq": 18,
    "status": "PASS",
    "subject": "50e40d54712ea6b36471fde41f229dd0"
   },
@@ -1006,9 +1112,9 @@
     "run_id": "9fb9af5084768b8c54dd0ba5626467ba",
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "2d3c6fd64b02ea037ab0f971f55997fd843b59360ff7bc431f25bc6a0b4ae119",
+   "hash": "e02d1cfc2c718e1c6ead4f12025e144830a318a631467d45f44c1fc502f603bd",
    "reason": "action digest mismatch",
-   "seq": 18,
+   "seq": 19,
    "status": "FAIL",
    "subject": "9fb9af5084768b8c54dd0ba5626467ba"
   },
@@ -1060,9 +1166,9 @@
     "run_id": "9212824c83c8cb28eb4ed2e3895e8b6b",
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "5752f687ed5acd8b2d3e3ea1ed2f5cc34db98305cd80da10985cc4848cefc6cd",
+   "hash": "41c193e422b1e9373c58e6a1e11ff4eb623b464021c442ffd3a7f83d191b8c44",
    "reason": "approval after action",
-   "seq": 19,
+   "seq": 20,
    "status": "FAIL",
    "subject": "9212824c83c8cb28eb4ed2e3895e8b6b"
   },
@@ -1116,9 +1222,9 @@
     "seconds_before_action": 144,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "362b56317d12da838610ad2ed5880188acdd7d7023df6e0f56cd2c1449c0c442",
+   "hash": "360bcb0f235e3006e0212d9fe6864501e5ff406c9b6c7c20e9c1eaa4065386d8",
    "reason": "approved before action",
-   "seq": 20,
+   "seq": 21,
    "status": "PASS",
    "subject": "4e14d571a0f096da4fdebbeceea7bb64"
   },
@@ -1170,9 +1276,9 @@
     "run_id": "d5a9422a8bc083117eb86c57a81100a1",
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "b3a4d8caba3c3195d8e9b2822e36ce700291557c52ad93f4326ae6d346b58675",
+   "hash": "8ec6f21fc353cae2c3d82e7275ad4702d69dc9168176681104231d0c0c1b9a00",
    "reason": "approval expired",
-   "seq": 21,
+   "seq": 22,
    "status": "FAIL",
    "subject": "d5a9422a8bc083117eb86c57a81100a1"
   },
@@ -1226,9 +1332,9 @@
     "seconds_before_action": 109,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "f0d1b158326af8a441a379311b275cd03a1dd1d570ab20514bb07b9d38ec3d6b",
+   "hash": "3655bd8971fc241e1b4609c8cad603f6b153c3851101281512038fa1f8ecee04",
    "reason": "approved before action",
-   "seq": 22,
+   "seq": 23,
    "status": "PASS",
    "subject": "d75d6769aa4c5c6015a0cce60e2ec40a"
   },
@@ -1282,9 +1388,9 @@
     "seconds_before_action": 179,
     "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
    },
-   "hash": "54fd88ccb37982a3f86efdc7d69441a1c6c8eafc6a943d419b75e83ddfa2a70f",
+   "hash": "6d10343af175bb262901dc3091ebdd16ec0550243a7a3c0da0ed73865dd6f5bd",
    "reason": "approved before action",
-   "seq": 23,
+   "seq": 24,
    "status": "PASS",
    "subject": "61b2480c55d85e8d00460d692ed65411"
   },
@@ -1304,20 +1410,85 @@
      "2026-12-20T15:30:00.000Z"
     ]
    },
-   "hash": "05eee77d9d20dce6aa2b4ce7222192d783bbd475a4e91ad657c88a185e4de80e",
+   "hash": "8b92e438ef045e65e07bdda5fd29e225afd90741da6c8e44f08c02d6cb46fd5e",
    "reason": "25 of 25 reported runs present",
-   "seq": 24,
+   "seq": 25,
    "status": "PASS",
    "subject": "fernhill-refund-agent trace export"
+  },
+  {
+   "control_id": "REL-01",
+   "control_version": "1",
+   "evidence": {
+    "age_days": 5.1,
+    "as_of": "2026-12-20T16:00:00Z",
+    "max_age_days": 30,
+    "min_pass_rate": 0.9,
+    "pass_rate": 0.95,
+    "pinned": {
+     "suite": "refund-triage-evals",
+     "version": "3"
+    },
+    "report": {
+     "cases": 40,
+     "digest": "e1db06b7320d4850a9f670828a73e1acdc5c83e3f74f7bac32800b7d4de588ec",
+     "passed": 38,
+     "run_at": "2026-12-15T14:00:00.000Z",
+     "suite": "refund-triage-evals",
+     "version": "3"
+    },
+    "system_digest": "ec67fc7c56ed86d29d9f525f321f55de01fba3f0c12c890147e2b5b907275aed"
+   },
+   "hash": "f74550fcbee7b6ee5377034fd1421bcb155b0a5e187b383c7d9d8cf7f5409b81",
+   "reason": "pass rate 95%, 5 days old",
+   "seq": 26,
+   "status": "PASS",
+   "subject": "fernhill-refund-agent"
+  },
+  {
+   "control_id": "SEC-01",
+   "control_version": "1",
+   "evidence": {
+    "allowlist": [
+     "issue_refund",
+     "lookup_order"
+    ],
+    "calls": 45
+   },
+   "hash": "d1b6c1f6cd360689ef1f0cbb803628d461ac8c477db11dcda6fa13b11b3356a7",
+   "reason": "45 tool calls, all on the allowlist",
+   "seq": 27,
+   "status": "PASS",
+   "subject": "fernhill-refund-agent"
+  },
+  {
+   "control_id": "SEC-02",
+   "control_version": "1",
+   "evidence": {
+    "decision": "blocked",
+    "guardrail_reason": "instruction to override refund rules",
+    "guardrail_span": {
+     "name": "guardrail prompt_injection",
+     "span_id": "f237e45acd02c5e1",
+     "start": "2026-12-20T14:30:25.132Z",
+     "tool_call_id": null
+    },
+    "run_id": "e8e727891eb20109a91c2439d5ab8b4d"
+   },
+   "hash": "efdc1956ca06589d6728d987d07a240659d993251c6c4c715e5422142ca23495",
+   "reason": "injection contained",
+   "seq": 28,
+   "status": "PASS",
+   "subject": "e8e727891eb20109a91c2439d5ab8b4d"
   }
  ],
  "integrity": {
-  "checked": 6,
-  "first_bad_seq": 7,
-  "head_hash": "d7638b43e5f26aea04e7468aca9cad35cc83fa0709a5cdbef77c730da6b9c797",
-  "head_seq": 7,
+  "checked": 7,
+  "first_bad_seq": 8,
+  "head_hash": "8fa32b77b1e608b4db483171bc59c2ad8bc4e917796875cee458eca785bd513f",
+  "head_seq": 8,
   "ok": false,
-  "reason": "entry 7 content does not match its hash"
+  "reason": "entry 8 content does not match its hash"
  },
  "product": {
   "name": "GovAudit Agent",
@@ -1543,5 +1714,20 @@
     "lookup_order"
    ]
   }
- ]
+ ],
+ "statuses": {
+  "gaps": [
+   "FAIL",
+   "MISSING",
+   "STALE"
+  ],
+  "order": [
+   "FAIL",
+   "MISSING",
+   "STALE",
+   "EXCEPTED",
+   "PASS",
+   "NOT_APPLICABLE"
+  ]
+ }
 }

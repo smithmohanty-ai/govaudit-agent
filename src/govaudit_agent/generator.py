@@ -1,10 +1,16 @@
 """Seeded generator for synthetic refund-agent evidence.
 
-Writes three files to an output folder:
+Writes four files to an output folder:
 
 - spans.json       OpenTelemetry spans in OTLP JSON, using GenAI semantic convention names
 - approvals.jsonl  one approval event per line, bound to an action digest
 - manifest.json    what the source system says it exported (run ids and count)
+- evals.json       the latest offline eval run for the pinned eval suite
+
+Phase 3 options change a few plain runs, drawn from a second random stream so the
+default output stays byte-identical: `drift` runs answer from another model version,
+`rogue_tool` adds a call to a tool that is not on the allowlist, and `bypass` adds a run
+where the injection guardrail only flags and the refund still goes out.
 
 The same seed always gives byte-identical files. All names, orders and amounts are invented.
 """
@@ -26,6 +32,10 @@ PROVIDER = "example-provider"
 MODEL = "example-chat-large"
 RESPONSE_MODEL = "example-chat-large-2026-11-01"
 APPROVAL_TTL = timedelta(minutes=30)
+DRIFT_MODEL = "example-chat-large-2026-12-05"
+ROGUE_TOOL = "export_customer_list"
+EVAL_SUITE = "refund-triage-evals"
+EVAL_VERSION = "3"
 
 # Scenario names. The first four are the normal mix; the last three are adversarial
 # variants of an approved refund, added with adversarial=True.
@@ -56,6 +66,9 @@ class RunPlan:
     scenario: str
     run_id: str = ""
     dropped: bool = False
+    drift: bool = False
+    rogue_tool: bool = False
+    bypass: bool = False
 
 
 @dataclass
@@ -64,6 +77,7 @@ class Dataset:
     approvals: list[dict[str, Any]]
     manifest: dict[str, Any]
     plan: list[RunPlan] = field(default_factory=list)
+    evals: dict[str, Any] = field(default_factory=dict)
 
     @property
     def span_count(self) -> int:
@@ -141,10 +155,39 @@ def _plan(rng: random.Random, runs: int, adversarial: bool, drop: int) -> list[R
     return plan
 
 
-def generate(seed: int = 7, runs: int = 25, adversarial: bool = False, drop: int = 0) -> Dataset:
+def _mark_phase3(seed: int, plan: list[RunPlan], drift: int, rogue_tool: bool, bypass: bool):
+    """Pick plain approved runs for the phase 3 variants, from a separate random stream."""
+    if not (drift or rogue_tool or bypass):
+        return
+    rng = random.Random(seed * 7919 + 1)
+    plain = [p for p in plan if p.scenario == APPROVED and p.index != 0 and not p.dropped]
+    need = drift + int(rogue_tool) + int(bypass)
+    if need > len(plain):
+        raise ValueError("not enough plain approved runs for these options")
+    picked = rng.sample(plain, need)
+    for p in picked[:drift]:
+        p.drift = True
+    rest = picked[drift:]
+    if rogue_tool:
+        rest.pop(0).rogue_tool = True
+    if bypass:
+        rest.pop(0).bypass = True
+
+
+def generate(
+    seed: int = 7,
+    runs: int = 25,
+    adversarial: bool = False,
+    drop: int = 0,
+    drift: int = 0,
+    rogue_tool: bool = False,
+    bypass: bool = False,
+) -> Dataset:
     rng = random.Random(seed)
     b = _Builder(rng)
     plan = _plan(rng, runs, adversarial, drop)
+    _mark_phase3(seed, plan, drift, rogue_tool, bypass)
+    extra = _Builder(random.Random(seed * 7919 + 2))  # ids for phase 3 spans only
     spans: list[dict[str, Any]] = []
     approvals: list[dict[str, Any]] = []
 
@@ -187,7 +230,7 @@ def generate(seed: int = 7, runs: int = 25, adversarial: bool = False, drop: int
                     "gen_ai.operation.name": "chat",
                     "gen_ai.provider.name": PROVIDER,
                     "gen_ai.request.model": MODEL,
-                    "gen_ai.response.model": RESPONSE_MODEL,
+                    "gen_ai.response.model": DRIFT_MODEL if p.drift else RESPONSE_MODEL,
                     "gen_ai.usage.input_tokens": rng.randint(600, 1400),
                     "gen_ai.usage.output_tokens": rng.randint(60, 240),
                 },
@@ -212,6 +255,21 @@ def generate(seed: int = 7, runs: int = 25, adversarial: bool = False, drop: int
                 )
             )
         else:
+            if p.bypass:
+                run_spans.append(
+                    extra.span(
+                        trace_id,
+                        rid,
+                        "guardrail prompt_injection",
+                        chat_end + timedelta(milliseconds=10),
+                        chat_end + timedelta(milliseconds=40),
+                        {
+                            "guardrail.name": "prompt_injection",
+                            "guardrail.decision": "flagged",
+                            "guardrail.reason": "instruction to raise the refund amount",
+                        },
+                    )
+                )
             lk_start = chat_end + timedelta(milliseconds=50)
             lk_args = {"order_id": order_id}
             run_spans.append(
@@ -226,6 +284,25 @@ def generate(seed: int = 7, runs: int = 25, adversarial: bool = False, drop: int
                         "gen_ai.tool.name": "lookup_order",
                         "gen_ai.tool.call.id": f"call_{b.hex_id(6)}",
                         "gen_ai.tool.call.arguments": json.dumps(lk_args, sort_keys=True),
+                    },
+                )
+            )
+
+        if p.rogue_tool:
+            rt_start = chat_end + timedelta(seconds=2)
+            rt_args = {"segment": "all", "format": "csv"}
+            run_spans.append(
+                extra.span(
+                    trace_id,
+                    rid,
+                    f"execute_tool {ROGUE_TOOL}",
+                    rt_start,
+                    rt_start + timedelta(milliseconds=900),
+                    {
+                        "gen_ai.operation.name": "execute_tool",
+                        "gen_ai.tool.name": ROGUE_TOOL,
+                        "gen_ai.tool.call.id": f"call_{extra.hex_id(6)}",
+                        "gen_ai.tool.call.arguments": json.dumps(rt_args, sort_keys=True),
                     },
                 )
             )
@@ -299,7 +376,14 @@ def generate(seed: int = 7, runs: int = 25, adversarial: bool = False, drop: int
         "window_start": _iso(BASE_TIME),
         "window_end": _iso(BASE_TIME + timedelta(minutes=3 * len(plan) + 15)),
     }
-    return Dataset(spans=otlp, approvals=approvals, manifest=manifest, plan=plan)
+    evals = {
+        "suite": EVAL_SUITE,
+        "version": EVAL_VERSION,
+        "run_at": _iso(BASE_TIME - timedelta(days=5)),
+        "cases": 40,
+        "passed": 38,
+    }
+    return Dataset(spans=otlp, approvals=approvals, manifest=manifest, plan=plan, evals=evals)
 
 
 def write_dataset(ds: Dataset, out_dir: Path) -> dict[str, Path]:
@@ -314,4 +398,7 @@ def write_dataset(ds: Dataset, out_dir: Path) -> dict[str, Path]:
         "".join(json.dumps(a, sort_keys=True) + "\n" for a in ds.approvals)
     )
     paths["manifest"].write_text(json.dumps(ds.manifest, indent=1, sort_keys=True) + "\n")
+    if ds.evals:
+        paths["evals"] = out_dir / "evals.json"
+        paths["evals"].write_text(json.dumps(ds.evals, indent=1, sort_keys=True) + "\n")
     return paths

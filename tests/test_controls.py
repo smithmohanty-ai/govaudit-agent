@@ -10,9 +10,17 @@ from govaudit_agent.controls import Control, load_control, load_controls
 CONTROLS = Path(__file__).parent.parent / "controls"
 
 
-def test_three_controls_validate():
+def test_seven_controls_validate():
     loaded = load_controls(CONTROLS)
-    assert [c.control.id for c in loaded] == ["GOV-01", "HITL-01", "LOG-01"]
+    assert [c.control.id for c in loaded] == [
+        "GOV-01",
+        "GOV-02",
+        "HITL-01",
+        "LOG-01",
+        "REL-01",
+        "SEC-01",
+        "SEC-02",
+    ]
     for c in loaded:
         assert c.control.frameworks, c.control.id
         assert all(m.status == "draft" for m in c.control.frameworks)

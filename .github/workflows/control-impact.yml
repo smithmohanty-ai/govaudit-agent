@@ -1,0 +1,47 @@
+name: control-impact
+
+# On a pull request, assess the same seeded evidence with the base branch's controls and
+# with this branch's controls, and write the control-by-control change to the job
+# summary. Read-only: it needs no secrets and posts nothing.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: python -m pip install uv
+      - run: uv sync --locked
+      - name: Base controls
+        run: |
+          mkdir -p "$RUNNER_TEMP/base"
+          git archive "$BASE_SHA" controls | tar -x -C "$RUNNER_TEMP/base"
+      - name: Assess both
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP"
+          uv run govaudit generate --adversarial --drift 2 --rogue-tool --bypass --out "$T/data"
+          uv run govaudit keygen --out "$T/keys" --name ci
+          for side in base head; do
+            controls=controls
+            [ "$side" = base ] && controls="$T/base/controls"
+            ws="$T/ws-$side"
+            uv run govaudit --workspace "$ws" ingest "$T/data"
+            uv run govaudit --workspace "$ws" assess --controls "$controls" --as-of 2026-12-21T00:00:00Z
+            uv run govaudit --workspace "$ws" bundle --key "$T/keys/ci.key" --out "$T/$side.json"
+          done
+          uv run govaudit diff "$T/base.json" "$T/head.json" --out "$T/impact.md"
+          cat "$T/impact.md" >> "$GITHUB_STEP_SUMMARY"

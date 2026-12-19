@@ -32,3 +32,11 @@ Setup: browser at 125% zoom, window 1440 wide. Run `scripts/demo.sh` up to `asse
 | 0:42 | Terminal: run the tamper step from `scripts/demo.sh`, then Reload | "Now flip that first FAIL to PASS directly in the database and reload." |
 | 0:50 | Red banner, "Show entry 7" | "The page refuses to trust it: integrity fails at entry 7, and the graph still shows that payment had no approval." |
 | 0:57 | Back to the graph | "Read-only, local, and checkable by anyone holding the ledger." |
+
+## Phase 3 demo: beyond approvals (about 2 minutes)
+
+1. `uv run govaudit generate --adversarial --drift 2 --rogue-tool --bypass` and `ingest`. "Same agent, three new problems: the provider changed the model version, one run called a tool nobody allowed, and one run paid a refund after the injection guard flagged it."
+2. `assess --as-of 2026-12-21T00:00:00Z --exceptions examples/refund-agent/exceptions.yaml`. Point at SEC-02: "HITL-01 passes that run because the approval was real. SEC-02 fails it because nothing should pay out after an injection flag." Point at GOV-02 EXCEPTED: "Governance accepted the drift until January 15, in writing, in the repo."
+3. Same command with `--as-of 2027-02-01T00:00:00Z`. "The exception expired, so drift is a FAIL again, and the eval evidence is 47 days old, so REL-01 is STALE, not PASS."
+4. `keygen`, `bundle`, `verify-bundle --with-ledger`. "This file goes to the auditor. No approver names, just roles and digests. Signed." Edit one status in the JSON, run `verify-bundle` again: signature fails.
+5. Close on the PR job summary: "Change a control and the pull request shows which controls got better or worse on the same evidence."

@@ -46,12 +46,15 @@ def test_triggers_refuse_update_and_delete(assessed):
 def test_a3_17_one_byte_edit_is_caught_at_that_entry(assessed):
     ws, _, _ = assessed
     db = _raw(ws)
-    body = db.execute("SELECT body FROM entries WHERE seq = 7").fetchone()[0]
-    db.execute("UPDATE entries SET body = ? WHERE seq = 7", (body.replace("FAIL", "PASS", 1),))
+    seq, body = db.execute(
+        "SELECT seq, body FROM entries WHERE body LIKE '%no approval for action%' "
+        "AND kind = 'finding' ORDER BY seq LIMIT 1"
+    ).fetchone()
+    db.execute("UPDATE entries SET body = ? WHERE seq = ?", (body.replace("FAIL", "PASS", 1), seq))
     db.commit()
     with FindingsLedger(ws) as ledger:
         v = ledger.verify()
-    assert not v.ok and v.first_bad_seq == 7 and "does not match its hash" in v.reason
+    assert not v.ok and v.first_bad_seq == seq and "does not match its hash" in v.reason
 
 
 def test_a3_18_deleted_middle_entry_is_caught(assessed):

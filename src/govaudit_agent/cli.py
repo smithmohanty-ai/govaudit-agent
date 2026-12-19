@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 from pydantic import ValidationError
 
+from . import bundle, status
 from .assessment import run_assessment
 from .brand import CLI_NAME, PRODUCT_NAME
 from .controls import load_controls
 from .evidence import EvidenceStore
+from .exceptions import load_exceptions
 from .generator import generate, write_dataset
 from .ledger import FindingsLedger
 from .report import build_report
@@ -46,7 +49,15 @@ def _cmd_validate(args: argparse.Namespace) -> int:
 
 
 def _cmd_generate(args: argparse.Namespace) -> int:
-    ds = generate(seed=args.seed, runs=args.runs, adversarial=args.adversarial, drop=args.drop)
+    ds = generate(
+        seed=args.seed,
+        runs=args.runs,
+        adversarial=args.adversarial,
+        drop=args.drop,
+        drift=args.drift,
+        rogue_tool=args.rogue_tool,
+        bypass=args.bypass,
+    )
     paths = write_dataset(ds, Path(args.out))
     counts: dict[str, int] = {}
     for p in ds.plan:
@@ -56,6 +67,14 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         print(f"   {scenario:<22} {n}")
     if args.drop:
         print(f"   dropped from export   {args.drop} (still listed in the manifest)")
+    for flag, label in (
+        ("drift", "model drift"),
+        ("rogue_tool", "unlisted tool"),
+        ("bypass", "guard bypass"),
+    ):
+        n = sum(1 for p in ds.plan if getattr(p, flag))
+        if n:
+            print(f"   {label:<21} {n}")
     for kind, path in paths.items():
         print(f"   {kind:<9} {path}")
     return 0
@@ -74,6 +93,13 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
             print(f"Ingested approvals: {a.read} read, {a.new} new, {len(a.rejected)} rejected")
             for line in a.rejected:
                 print(f"   rejected {line}")
+        evals = src / "evals.json"
+        if evals.exists():
+            e = store.ingest_evals(evals)
+            print(
+                f"Ingested eval report: {e['suite']} v{e['version']}, "
+                f"{e['passed']}/{e['cases']} passed, run {e['run_at']}"
+            )
         print(
             f"   evidence store {store.path} holds {store.span_count()} spans, "
             f"{store.approval_count()} approvals"
@@ -81,7 +107,14 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
-STATUS_COLOR = {"PASS": "32", "FAIL": "31", "MISSING": "33", "NOT_APPLICABLE": "90"}
+STATUS_COLOR = {
+    "PASS": "32",
+    "FAIL": "31",
+    "MISSING": "33",
+    "STALE": "33",
+    "EXCEPTED": "36",
+    "NOT_APPLICABLE": "90",
+}
 
 
 def _paint(status: str) -> str:
@@ -95,16 +128,19 @@ def _cmd_assess(args: argparse.Namespace) -> int:
     controls = load_controls(Path(args.controls))
     ws = Path(args.workspace)
     with EvidenceStore(ws / "evidence.db") as store, FindingsLedger(ws) as ledger:
-        run = run_assessment(system, controls, store, ledger, as_of=args.as_of)
+        exceptions = load_exceptions(Path(args.exceptions) if args.exceptions else None)
+        run = run_assessment(
+            system, controls, store, ledger, as_of=args.as_of, exceptions=exceptions
+        )
     print(f"Assessment {run.assessment_id} of {system.record.id}")
     for r in run.results:
-        bad = [f for f in r.findings if f.status in ("FAIL", "MISSING")]
+        bad = [f for f in r.findings if status.is_gap(f.status) or f.status == status.EXCEPTED]
         print(f"   {r.control_id:<8} {_paint(r.status):<16} {r.checked:>3} checked  {r.title}")
         for f in bad:
             print(f"            {f.status} {f.subject[:16]}  {f.reason}")
     print(f"   findings hash {run.findings_hash}")
     print(f"   ledger head   #{run.head_seq} {run.head_hash}")
-    failing = any(r.status in ("FAIL", "MISSING") and r.severity == "critical" for r in run.results)
+    failing = any(status.is_gap(r.status) and r.severity == "critical" for r in run.results)
     return 2 if failing and args.fail_on_critical else 0
 
 
@@ -134,6 +170,61 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     return 1
 
 
+def _cmd_keygen(args: argparse.Namespace) -> int:
+    priv, pub = bundle.keygen(Path(args.out), args.name)
+    print(f"Private key {priv} (mode 600; keep it out of git)")
+    print(f"Public key  {pub}   key id {bundle.key_id(bundle.load_public(pub))}")
+    return 0
+
+
+def _cmd_bundle(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace)
+    with FindingsLedger(ws) as ledger:
+        v = ledger.verify()
+        if not v.ok:
+            print(f"Refusing to bundle: ledger fails verify at entry {v.first_bad_seq}: {v.reason}")
+            return 1
+        key = bundle.load_private(Path(args.key))
+        payload = bundle.build_payload(ledger, bundle.pseudonym_secret(key), args.assessment)
+    signed = bundle.sign(payload, key)
+    out = Path(args.out) if args.out else ws / f"bundle-{payload['assessment_id']}.json"
+    bundle.write_bundle(signed, out)
+    print(f"Signed bundle {out}")
+    print(f"   assessment {payload['assessment_id']} · {len(payload['findings'])} findings")
+    print(
+        f"   key id {signed['signature']['key_id']} · personal names replaced by keyed pseudonyms"
+    )
+    return 0
+
+
+def _cmd_verify_bundle(args: argparse.Namespace) -> int:
+    doc = json.loads(Path(args.bundle).read_text(encoding="utf-8"))
+    check = bundle.verify(doc, bundle.load_public(Path(args.trusted_key)))
+    if not check.ok:
+        print(f"Bundle {_paint('FAIL')}: {check.reason}")
+        return 1
+    print(f"Bundle {_paint('PASS')}: {check.reason}, key id {check.key_id}")
+    print(f"   assessment {check.assessment_id} as of {doc['payload']['as_of']}")
+    for r in doc["payload"]["results"]:
+        print(f"   {r['control_id']:<8} {_paint(r['status'])}")
+    if args.with_ledger:
+        with FindingsLedger(Path(args.workspace)) as ledger:
+            tie = bundle.matches_ledger(doc["payload"], ledger)
+        print(f"Ledger {_paint('PASS' if tie.ok else 'FAIL')}: {tie.reason}")
+        return 0 if tie.ok else 1
+    return 0
+
+
+def _cmd_diff(args: argparse.Namespace) -> int:
+    before = json.loads(Path(args.before).read_text(encoding="utf-8"))
+    after = json.loads(Path(args.after).read_text(encoding="utf-8"))
+    text, worse = bundle.diff_markdown(before.get("payload", before), after.get("payload", after))
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    print(text)
+    return 2 if worse and args.fail_on_worse else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog=CLI_NAME, description=PRODUCT_NAME)
     p.add_argument("--workspace", default=str(DEFAULT_WORKSPACE), help="evidence and ledger folder")
@@ -149,6 +240,9 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--runs", type=int, default=25)
     g.add_argument("--adversarial", action="store_true", help="add three bad-approval runs")
     g.add_argument("--drop", type=int, default=0, help="runs to leave out of the export")
+    g.add_argument("--drift", type=int, default=0, help="runs answered by another model version")
+    g.add_argument("--rogue-tool", action="store_true", help="one call to a tool off the allowlist")
+    g.add_argument("--bypass", action="store_true", help="one refund after an injection flag")
     g.add_argument("--out", default="data/refund-agent")
     g.set_defaults(func=_cmd_generate)
 
@@ -159,7 +253,8 @@ def build_parser() -> argparse.ArgumentParser:
     a = sub.add_parser("assess", help="run every control and append findings to the ledger")
     a.add_argument("--system", default="examples/refund-agent/system.yaml")
     a.add_argument("--controls", default="controls")
-    a.add_argument("--as-of", help="evidence timestamp to record (default: now, UTC)")
+    a.add_argument("--as-of", help="assess as of this time, ISO 8601 with zone (default: now, UTC)")
+    a.add_argument("--exceptions", help="YAML file of approved exceptions with expiry")
     a.add_argument(
         "--fail-on-critical", action="store_true", help="exit 2 if a critical control fails"
     )
@@ -173,6 +268,32 @@ def build_parser() -> argparse.ArgumentParser:
 
     vf = sub.add_parser("verify", help="check the findings ledger's hash chain")
     vf.set_defaults(func=_cmd_verify)
+
+    kg = sub.add_parser("keygen", help="write an Ed25519 key pair for signing bundles")
+    kg.add_argument("--out", default="keys")
+    kg.add_argument("--name", default="audit")
+    kg.set_defaults(func=_cmd_keygen)
+
+    bd = sub.add_parser("bundle", help="write a signed audit bundle for an assessment")
+    bd.add_argument("--key", required=True, help="Ed25519 private key (PEM)")
+    bd.add_argument("--assessment", help="assessment id (default: latest)")
+    bd.add_argument("--out", help="output path (default: <workspace>/bundle-<id>.json)")
+    bd.set_defaults(func=_cmd_bundle)
+
+    vb = sub.add_parser("verify-bundle", help="check a bundle's signature against a trusted key")
+    vb.add_argument("bundle")
+    vb.add_argument("--trusted-key", required=True, help="Ed25519 public key (PEM)")
+    vb.add_argument(
+        "--with-ledger", action="store_true", help="also tie it to the ledger in --workspace"
+    )
+    vb.set_defaults(func=_cmd_verify_bundle)
+
+    df = sub.add_parser("diff", help="control-by-control change between two bundles")
+    df.add_argument("before")
+    df.add_argument("after")
+    df.add_argument("--out", help="also write the Markdown here")
+    df.add_argument("--fail-on-worse", action="store_true", help="exit 2 if a control got worse")
+    df.set_defaults(func=_cmd_diff)
 
     sv = sub.add_parser("serve", help="read-only web view of the latest assessment")
     sv.add_argument("--port", type=int, default=8770)

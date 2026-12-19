@@ -46,8 +46,21 @@ export const missingId = (r: string) => `missing:${r}`;
 
 export const short = (h: string, n = 8) => h.slice(0, n);
 
+// Replaced by the engine's own list when a bundle loads (setStatusRules).
+let GAPS = new Set<Status>(["FAIL", "MISSING", "STALE"]);
+
+export function setStatusRules(rules?: { gaps: Status[] }) {
+  if (rules?.gaps?.length) GAPS = new Set(rules.gaps);
+}
+
+export function gapCount(counts: Partial<Record<Status, number>>) {
+  let n = 0;
+  for (const s of GAPS) n += counts[s] ?? 0;
+  return n;
+}
+
 export function isGap(f: Finding) {
-  return f.status === "FAIL" || f.status === "MISSING";
+  return GAPS.has(f.status);
 }
 
 function approvalTone(f: Finding, a: ApprovalConsidered): EdgeTone {
@@ -91,7 +104,7 @@ export function buildGraph(b: Bundle): { nodes: GNode[]; edges: GEdge[] } {
       tone:
         c.status === "PASS"
           ? "ok"
-          : c.status === "NOT_APPLICABLE"
+          : c.status === "NOT_APPLICABLE" || c.status === "EXCEPTED"
             ? "neutral"
             : "bad",
     });

@@ -26,6 +26,8 @@ export const STATUS_CHIP: Record<Status, string> = {
   PASS: "bg-emerald-100 text-emerald-800",
   FAIL: "bg-red-100 text-red-700",
   MISSING: "bg-amber-100 text-amber-800",
+  STALE: "bg-amber-100 text-amber-800",
+  EXCEPTED: "bg-sky-100 text-sky-800",
   NOT_APPLICABLE: "bg-zinc-100 text-zinc-600",
 };
 
@@ -33,6 +35,8 @@ const STATUS_RING: Record<Status, string> = {
   PASS: "border-emerald-400",
   FAIL: "border-red-500",
   MISSING: "border-amber-500",
+  STALE: "border-amber-500",
+  EXCEPTED: "border-sky-400",
   NOT_APPLICABLE: "border-zinc-300",
 };
 

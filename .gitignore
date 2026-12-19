@@ -33,3 +33,8 @@ ui/node_modules/
 ui/dist/
 ui/test-results/
 ui/playwright-report/
+
+# Signing keys and bundles stay local
+keys/
+*.key
+audit-bundle*.json
