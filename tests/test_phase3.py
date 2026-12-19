@@ -3,7 +3,7 @@ as-of assessment, signed bundles and scale."""
 
 import json
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -375,3 +375,48 @@ def test_ledger_tie_checks_pseudonyms_too(assessed_ws):
     target["name"] = "person:" + "0" * 16
     with FindingsLedger(assessed_ws) as ledger:
         assert bundle.matches_ledger(payload, ledger).reason == "pseudonyms are not one per person"
+
+
+# ---- status rules and grill decisions -----------------------------------------------
+
+
+def test_status_rules_live_in_one_place():
+    from govaudit_agent import status as s
+
+    assert s.worst([s.PASS, s.STALE, s.EXCEPTED]) == s.STALE
+    assert s.worst([s.MISSING, s.FAIL]) == s.FAIL
+    assert s.worst([]) == s.NOT_APPLICABLE
+    assert s.is_worse(s.FAIL, s.MISSING) and not s.is_worse(s.NOT_APPLICABLE, s.PASS)
+    assert {s.FAIL, s.MISSING, s.STALE} == s.GAPS
+    assert s.STALE not in s.EXCEPTABLE
+    assert s.export()["gaps"] == [s.FAIL, s.MISSING, s.STALE]
+    with pytest.raises(ValueError):
+        s.is_gap("SORT_OF")
+
+
+def test_exception_does_not_hold_stale_evidence(system, controls, make_store):
+    store, _, _ = make_store(seed=7)
+    ex = [
+        ControlException(
+            id="EX-003",
+            control="REL-01",
+            subject="*",
+            reason="eval rerun booked for next sprint",
+            approved_by="Head of ML",
+            expires="2027-06-01T00:00:00Z",
+        )
+    ]
+    r = _result(assess(system, controls, store, datetime(2027, 2, 1, tzinfo=UTC), ex), "REL-01")
+    assert r.status == e.STALE
+    assert r.findings[0].evidence["exception_not_applied"]["id"] == "EX-003"
+
+
+def test_exception_stops_at_the_exact_expiry_moment(system, controls, make_store):
+    store, _, _ = make_store(seed=7, drift=2)
+    ex = load_exceptions(EXCEPTIONS)
+    expires = ex[0].expires
+    just_before = _result(
+        assess(system, controls, store, expires - timedelta(seconds=1), ex), "GOV-02"
+    )
+    at = _result(assess(system, controls, store, expires, ex), "GOV-02")
+    assert just_before.status == e.EXCEPTED and at.status == e.FAIL

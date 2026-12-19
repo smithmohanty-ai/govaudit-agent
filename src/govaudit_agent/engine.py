@@ -15,11 +15,9 @@ from typing import Any
 from .controls import LoadedControl
 from .evidence import EvidenceStore
 from .hashing import action_digest, canonical_json, sha256_hex
+from .status import EXCEPTABLE, EXCEPTED, FAIL, MISSING, NOT_APPLICABLE, PASS, STALE, worst
+from .status import GAPS as GAP_STATUSES  # noqa: F401  (kept for callers)
 from .system import LoadedSystem
-
-PASS, FAIL, MISSING, NOT_APPLICABLE = "PASS", "FAIL", "MISSING", "NOT_APPLICABLE"
-STALE, EXCEPTED = "STALE", "EXCEPTED"
-GAP_STATUSES = (FAIL, MISSING, STALE)
 
 # Reasons are fixed strings so tests, reports and dashboards can match on them.
 NO_APPROVAL = "no approval for action"
@@ -454,21 +452,29 @@ RULES: dict[
 
 
 def _rollup(findings: list[Finding]) -> str:
-    statuses = {f.status for f in findings}
-    for s in (FAIL, MISSING, STALE, EXCEPTED, PASS):
-        if s in statuses:
-            return s
-    return NOT_APPLICABLE
+    return worst(f.status for f in findings)
 
 
 def apply_exceptions(
     findings: list[Finding], exceptions: list[Any], as_of: datetime
 ) -> list[Finding]:
-    """An approved, unexpired exception turns a matching gap into EXCEPTED. The original
-    status and the exception stay in the evidence; an expired exception is noted and
-    changes nothing."""
+    """An approved exception turns a matching FAIL or MISSING into EXCEPTED until the
+    moment it expires (``expires`` itself is already outside it). The original status and
+    the exception stay in the evidence; an expired exception, or one that meets STALE
+    evidence, is noted and changes nothing."""
     for f in findings:
-        if f.status not in GAP_STATUSES:
+        if f.status == STALE:
+            for ex in exceptions:
+                if ex.control == f.control_id and ex.subject in ("*", f.subject):
+                    f.evidence = f.evidence | {
+                        "exception_not_applied": {
+                            "id": ex.id,
+                            "why": "an exception cannot hold stale evidence; renew it",
+                        }
+                    }
+                    break
+            continue
+        if f.status not in EXCEPTABLE:
             continue
         for ex in exceptions:
             if ex.control != f.control_id or ex.subject not in ("*", f.subject):

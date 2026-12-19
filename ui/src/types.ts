@@ -66,6 +66,8 @@ export type Integrity = {
 
 export type Bundle = {
   product: { name: string; tagline: string };
+  /** Status rules from the engine, so the view never keeps its own copy. */
+  statuses?: { order: Status[]; gaps: Status[] };
   assessment: {
     id: string;
     as_of: string;

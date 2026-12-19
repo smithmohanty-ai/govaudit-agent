@@ -9,7 +9,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from . import bundle
+from . import bundle, status
 from .assessment import run_assessment
 from .brand import CLI_NAME, PRODUCT_NAME
 from .controls import load_controls
@@ -134,15 +134,13 @@ def _cmd_assess(args: argparse.Namespace) -> int:
         )
     print(f"Assessment {run.assessment_id} of {system.record.id}")
     for r in run.results:
-        bad = [f for f in r.findings if f.status in ("FAIL", "MISSING", "STALE", "EXCEPTED")]
+        bad = [f for f in r.findings if status.is_gap(f.status) or f.status == status.EXCEPTED]
         print(f"   {r.control_id:<8} {_paint(r.status):<16} {r.checked:>3} checked  {r.title}")
         for f in bad:
             print(f"            {f.status} {f.subject[:16]}  {f.reason}")
     print(f"   findings hash {run.findings_hash}")
     print(f"   ledger head   #{run.head_seq} {run.head_hash}")
-    failing = any(
-        r.status in ("FAIL", "MISSING", "STALE") and r.severity == "critical" for r in run.results
-    )
+    failing = any(status.is_gap(r.status) and r.severity == "critical" for r in run.results)
     return 2 if failing and args.fail_on_critical else 0
 
 

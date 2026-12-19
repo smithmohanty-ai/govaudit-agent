@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from . import status
 from .brand import PRODUCT_NAME, TAGLINE
 from .evidence import EvidenceStore
 from .ledger import FindingsLedger
@@ -49,6 +50,7 @@ def bundle(workspace: Path) -> dict[str, Any]:
         "findings": [],
         "runs": [],
         "integrity": None,
+        "statuses": status.export(),
     }
     if not (workspace / "findings.db").exists():
         return result

@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { buildGraph, chainLines, chainOf, isGap, short } from "./derive";
+import { buildGraph, chainLines, chainOf, gapCount, isGap, short, setStatusRules } from "./derive";
 import { EvidenceGraph, STATUS_CHIP } from "./graph";
 import type { Bundle, Finding } from "./types";
 
@@ -76,6 +76,7 @@ export default function App() {
     );
 
   const a = bundle.assessment;
+  setStatusRules(bundle.statuses);
   const gaps = bundle.findings.filter(isGap);
   const integrity = bundle.integrity;
   const tamperedSeq =
@@ -169,7 +170,7 @@ export default function App() {
             </h3>
             <ul className="space-y-1.5">
               {bundle.controls.map((c) => {
-                const bad = (c.counts.FAIL ?? 0) + (c.counts.MISSING ?? 0) + (c.counts.STALE ?? 0);
+                const bad = gapCount(c.counts);
                 return (
                   <li
                     key={c.control_id}

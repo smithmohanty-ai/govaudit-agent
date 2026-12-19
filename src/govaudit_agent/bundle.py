@@ -23,12 +23,12 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
+from . import status
 from .hashing import canonical_json, sha256_hex
 from .ledger import FindingsLedger
 
 FORMAT = "govaudit-bundle/1"
 PERSON_KEYS = {"approver", "owner"}
-GAPS = ("FAIL", "MISSING", "STALE")
 PSEUDONYM = re.compile(r"person:[0-9a-f]{16}")
 
 
@@ -244,21 +244,20 @@ def write_bundle(bundle: dict[str, Any], out: Path) -> None:
 def diff_markdown(before: dict[str, Any], after: dict[str, Any]) -> tuple[str, bool]:
     """Control-by-control change between two bundles' payloads. Returns the Markdown and
     whether any control got worse."""
-    rank = {"PASS": 0, "NOT_APPLICABLE": 0, "EXCEPTED": 1, "STALE": 2, "MISSING": 3, "FAIL": 4}
     old = {r["control_id"]: r for r in before["results"]}
     new = {r["control_id"]: r for r in after["results"]}
     rows, worse = [], False
     for cid in sorted(set(old) | set(new)):
         a, b = old.get(cid), new.get(cid)
         sa, sb = (a or {}).get("status", "absent"), (b or {}).get("status", "absent")
-        fa = sum(v for k, v in (a or {}).get("counts", {}).items() if k in GAPS)
-        fb = sum(v for k, v in (b or {}).get("counts", {}).items() if k in GAPS)
+        fa = status.gap_count((a or {}).get("counts", {}))
+        fb = status.gap_count((b or {}).get("counts", {}))
         if a is None or b is None:
             change = "new control" if a is None else "removed"
             worse = worse or (a is None and fb > 0) or b is None
-        elif rank.get(sb, 0) > rank.get(sa, 0) or fb > fa:
+        elif status.is_worse(sb, sa) or fb > fa:
             change, worse = "worse", True
-        elif rank.get(sb, 0) < rank.get(sa, 0) or fb < fa:
+        elif status.is_worse(sa, sb) or fb < fa:
             change = "better"
         else:
             change = "same"

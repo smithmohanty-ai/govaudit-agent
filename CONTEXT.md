@@ -59,7 +59,7 @@ Evidence that existed but is older than its control allows at the as-of moment.
 _Avoid_: expired, outdated
 
 **Exception**:
-An approved, time-limited acceptance of a gap for one control and subject.
+An approved, time-limited acceptance of a FAIL or MISSING finding for one control and subject. It never covers STALE, and it ends at the instant it expires.
 _Avoid_: waiver, override, suppression
 
 **EXCEPTED**:

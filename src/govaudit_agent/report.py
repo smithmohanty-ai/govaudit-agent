@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from . import status
 from .brand import PRODUCT_NAME
 from .ledger import FindingsLedger
 
@@ -123,14 +124,14 @@ def build_report(ledger: FindingsLedger, assessment_id: str | None = None) -> st
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for r in c["results"]:
-        bad = sum(r["counts"].get(k, 0) for k in ("FAIL", "MISSING", "STALE"))
+        bad = status.gap_count(r["counts"])
         out.append(
             f"| {_md(r['control_id'])} | {_md(r['title'])} | {_md(r['severity'])} "
             f"| {ICON[r['status']]} "
             f"| {_md(r['checked'])} | {bad} |"
         )
 
-    gaps = [f for f in findings if f["body"]["status"] in ("FAIL", "MISSING", "STALE")]
+    gaps = [f for f in findings if status.is_gap(f["body"]["status"])]
     out += ["", f"## Gaps ({len(gaps)})", ""]
     if not gaps:
         out.append("No gaps. Every applicable control passed on the evidence above.")
